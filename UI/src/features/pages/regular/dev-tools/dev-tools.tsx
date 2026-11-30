@@ -76,6 +76,20 @@ const EXAMPLE_ADDRESSES: { label: string; address: string; network: Network }[] 
   { label: 'Blend backstop (mainnet)', address: 'CAQQR5SWBXKIGZKPBZDH3KM5GQ5GUTPKB7JAFCINLZBC5WXPJKRG3IM7', network: 'mainnet' },
 ];
 
+// Deep-link loaders: ?wasm=<https url> fetches the file, #wasm=<base64url> carries it in the link and never reaches a server.
+const fetchWasmFile = async (url: string): Promise<File> => {
+  if (new URL(url).protocol !== 'https:') throw new Error('The wasm link must be an https address.');
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`Could not download the wasm (${res.status}).`);
+  return new File([await res.blob()], 'contract.wasm', { type: 'application/wasm' });
+};
+
+const wasmFileFromBase64Url = (encoded: string): File => {
+  const base64 = encoded.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(encoded.length / 4) * 4, '=');
+  const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+  return new File([bytes], 'contract.wasm', { type: 'application/wasm' });
+};
+
 type Mode = 0 | 1 | 2 | 3;
 const MODES = ['compile', 'upload', 'address', 'samples'] as const;
 const LS = {
@@ -171,7 +185,12 @@ export const DevTools: FC = () => {
       const urlNetwork = (params.get('network') as Network) || 'testnet';
       const urlFixture = params.get('fixture');
       const urlMode = params.get('mode');
-      if (urlAddress) {
+      const urlWasm = params.get('wasm');
+      const hashWasm = new URLSearchParams(window.location.hash.slice(1)).get('wasm');
+      if (urlWasm || hashWasm) {
+        setMode(1);
+        void doWasmLink(urlWasm, hashWasm, ver);
+      } else if (urlAddress) {
         setMode(2);
         setAddress(urlAddress);
         setNetwork(urlNetwork === 'mainnet' ? 'mainnet' : 'testnet');
@@ -296,6 +315,14 @@ export const DevTools: FC = () => {
       if (!isAbort(e)) setError((e as Error).message);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const doWasmLink = async (url: string | null, encoded: string | null, version: string) => {
+    try {
+      await doUpload(url ? await fetchWasmFile(url) : wasmFileFromBase64Url(encoded as string), version);
+    } catch (e) {
+      setError((e as Error).message);
     }
   };
 
