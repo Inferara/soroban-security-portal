@@ -77,9 +77,9 @@ const EXAMPLE_ADDRESSES: { label: string; address: string; network: Network }[] 
 ];
 
 // Deep-link loaders: ?wasm=<https url> fetches the file, #wasm=<base64url> carries it in the link and never reaches a server.
-const fetchWasmFile = async (url: string): Promise<File> => {
+const fetchWasmFile = async (url: string, signal: AbortSignal): Promise<File> => {
   if (new URL(url).protocol !== 'https:') throw new Error('The wasm link must be an https address.');
-  const res = await fetch(url);
+  const res = await fetch(url, { signal });
   if (!res.ok) throw new Error(`Could not download the wasm (${res.status}).`);
   return new File([await res.blob()], 'contract.wasm', { type: 'application/wasm' });
 };
@@ -306,8 +306,7 @@ export const DevTools: FC = () => {
     }
   };
 
-  const doUpload = async (f: File, version: string) => {
-    const signal = startRun();
+  const doUpload = async (f: File, version: string, signal = startRun()) => {
     updateUrl({ mode: 'upload', version });
     try {
       setResult(await disassembleUpload(f, version, specOnly, signal));
@@ -319,10 +318,14 @@ export const DevTools: FC = () => {
   };
 
   const doWasmLink = async (url: string | null, encoded: string | null, version: string) => {
+    const signal = startRun();
     try {
-      await doUpload(url ? await fetchWasmFile(url) : wasmFileFromBase64Url(encoded as string), version);
+      const f = url ? await fetchWasmFile(url, signal) : wasmFileFromBase64Url(encoded as string);
+      setFile(f);
+      await doUpload(f, version, signal);
     } catch (e) {
-      setError((e as Error).message);
+      if (!isAbort(e)) setError((e as Error).message);
+      setLoading(false);
     }
   };
 
