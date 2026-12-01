@@ -316,7 +316,7 @@ export const DevTools: FC = () => {
   const doUpload = async (f: File, version: string, signal = startRun(), link?: WasmLink) => {
     updateUrl({ mode: 'upload', version, ...(link?.url ? { wasm: link.url } : {}) }, link?.encoded ? `#wasm=${link.encoded}` : '');
     if (f.size > MAX_UPLOAD) {
-      setError(`The file is ${(f.size / 1024 / 1024).toFixed(1)} MB, the upload limit is 5 MB.`);
+      setError(`The file is ${(f.size / 1024 / 1024).toFixed(1)} MB, the upload limit is ${MAX_UPLOAD / 1024 / 1024} MB.`);
       setLoading(false);
       return;
     }
