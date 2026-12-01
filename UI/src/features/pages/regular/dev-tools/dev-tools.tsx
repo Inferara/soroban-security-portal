@@ -1,6 +1,6 @@
 import { FC, useCallback, useEffect, useRef, useState } from 'react';
 import Editor, { OnMount } from '@monaco-editor/react';
-import { Link as RouterLink, useSearchParams } from 'react-router-dom';
+import { Link as RouterLink, useNavigate } from 'react-router-dom';
 import {
   Box,
   Button,
@@ -76,6 +76,27 @@ const EXAMPLE_ADDRESSES: { label: string; address: string; network: Network }[] 
   { label: 'Blend backstop (mainnet)', address: 'CAQQR5SWBXKIGZKPBZDH3KM5GQ5GUTPKB7JAFCINLZBC5WXPJKRG3IM7', network: 'mainnet' },
 ];
 
+// Deep-link loaders: ?wasm=<https url> fetches the file, #wasm=<base64url> carries it in the link and never reaches a server.
+const MAX_UPLOAD = 5 * 1024 * 1024;
+
+type WasmLink = { url: string | null; encoded: string | null };
+
+const fetchWasmFile = async (url: string, signal: AbortSignal): Promise<File> => {
+  if (new URL(url).protocol !== 'https:') throw new Error('The wasm link must be an https address.');
+  const res = await fetch(url, { signal }).catch((e: Error) => {
+    if (e.name === 'AbortError') throw e;
+    throw new Error('Could not download the wasm. The host may not allow cross-origin downloads (CORS).');
+  });
+  if (!res.ok) throw new Error(`Could not download the wasm (${res.status}).`);
+  return new File([await res.blob()], 'contract.wasm', { type: 'application/wasm' });
+};
+
+const wasmFileFromBase64Url = (encoded: string): File => {
+  const base64 = encoded.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(encoded.length / 4) * 4, '=');
+  const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+  return new File([bytes], 'contract.wasm', { type: 'application/wasm' });
+};
+
 type Mode = 0 | 1 | 2 | 3;
 const MODES = ['compile', 'upload', 'address', 'samples'] as const;
 const LS = {
@@ -91,7 +112,7 @@ const LS = {
 export const DevTools: FC = () => {
   const { themeMode } = useTheme();
   const monacoTheme = themeMode === 'dark' ? 'vs-dark' : 'light';
-  const [, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
 
   // version metadata
   const [versions, setVersions] = useState<string[]>([]);
@@ -171,7 +192,12 @@ export const DevTools: FC = () => {
       const urlNetwork = (params.get('network') as Network) || 'testnet';
       const urlFixture = params.get('fixture');
       const urlMode = params.get('mode');
-      if (urlAddress) {
+      const urlWasm = params.get('wasm');
+      const hashWasm = new URLSearchParams(window.location.hash.slice(1)).get('wasm');
+      if (urlWasm || hashWasm) {
+        setMode(1);
+        void doWasmLink(urlWasm, hashWasm, ver);
+      } else if (urlAddress) {
         setMode(2);
         setAddress(urlAddress);
         setNetwork(urlNetwork === 'mainnet' ? 'mainnet' : 'testnet');
@@ -287,14 +313,30 @@ export const DevTools: FC = () => {
     }
   };
 
-  const doUpload = async (f: File, version: string) => {
-    const signal = startRun();
-    updateUrl({ mode: 'upload', version });
+  const doUpload = async (f: File, version: string, signal = startRun(), link?: WasmLink) => {
+    updateUrl({ mode: 'upload', version, ...(link?.url ? { wasm: link.url } : {}) }, link?.encoded ? `#wasm=${link.encoded}` : '');
+    if (f.size > MAX_UPLOAD) {
+      setError(`The file is ${(f.size / 1024 / 1024).toFixed(1)} MB, the upload limit is ${MAX_UPLOAD / 1024 / 1024} MB.`);
+      setLoading(false);
+      return;
+    }
     try {
       setResult(await disassembleUpload(f, version, specOnly, signal));
     } catch (e) {
       if (!isAbort(e)) setError((e as Error).message);
     } finally {
+      setLoading(false);
+    }
+  };
+
+  const doWasmLink = async (url: string | null, encoded: string | null, version: string) => {
+    const signal = startRun();
+    try {
+      const f = url ? await fetchWasmFile(url, signal) : wasmFileFromBase64Url(encoded as string);
+      setFile(f);
+      await doUpload(f, version, signal, { url, encoded });
+    } catch (e) {
+      if (!isAbort(e)) setError((e as Error).message);
       setLoading(false);
     }
   };
@@ -324,8 +366,8 @@ export const DevTools: FC = () => {
     }
   };
 
-  const updateUrl = (params: Record<string, string>) => {
-    setSearchParams(params, { replace: true });
+  const updateUrl = (params: Record<string, string>, hash = '') => {
+    navigate({ search: `?${new URLSearchParams(params)}`, hash }, { replace: true });
   };
 
   const shareUrl = () => {
@@ -335,7 +377,10 @@ export const DevTools: FC = () => {
       p.set('network', network);
     }
     if (mode === 3 && selectedFixture) p.set('fixture', selectedFixture);
-    const url = `${window.location.origin}${window.location.pathname}?${p.toString()}`;
+    const wasm = new URLSearchParams(window.location.search).get('wasm');
+    if (mode === 1 && wasm) p.set('wasm', wasm);
+    const hash = mode === 1 ? window.location.hash : '';
+    const url = `${window.location.origin}${window.location.pathname}?${p.toString()}${hash}`;
     void navigator.clipboard.writeText(url);
   };
 
