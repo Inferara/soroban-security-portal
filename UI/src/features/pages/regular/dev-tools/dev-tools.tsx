@@ -77,9 +77,14 @@ const EXAMPLE_ADDRESSES: { label: string; address: string; network: Network }[] 
 ];
 
 // Deep-link loaders: ?wasm=<https url> fetches the file, #wasm=<base64url> carries it in the link and never reaches a server.
+const MAX_UPLOAD = 5 * 1024 * 1024;
+
 const fetchWasmFile = async (url: string, signal: AbortSignal): Promise<File> => {
   if (new URL(url).protocol !== 'https:') throw new Error('The wasm link must be an https address.');
-  const res = await fetch(url, { signal });
+  const res = await fetch(url, { signal }).catch((e: Error) => {
+    if (e.name === 'AbortError') throw e;
+    throw new Error('Could not download the wasm. The host may not allow cross-origin downloads (CORS).');
+  });
   if (!res.ok) throw new Error(`Could not download the wasm (${res.status}).`);
   return new File([await res.blob()], 'contract.wasm', { type: 'application/wasm' });
 };
@@ -308,6 +313,11 @@ export const DevTools: FC = () => {
 
   const doUpload = async (f: File, version: string, signal = startRun()) => {
     updateUrl({ mode: 'upload', version });
+    if (f.size > MAX_UPLOAD) {
+      setError(`The file is ${(f.size / 1024 / 1024).toFixed(1)} MB, the upload limit is 5 MB.`);
+      setLoading(false);
+      return;
+    }
     try {
       setResult(await disassembleUpload(f, version, specOnly, signal));
     } catch (e) {
