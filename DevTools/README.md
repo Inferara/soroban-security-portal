@@ -174,6 +174,19 @@ automatically.) The builtin library version itself is derived from
 `Cargo.lock` at build time (`build.rs`), so bumping the `soroban-ret`
 dependency in `Cargo.toml` is the single source of truth for it.
 
+## Deep links
+
+The Dev Tools page can be opened already loaded, so other tools (for example a CI report) can link into it.
+
+| Link | Opens |
+|---|---|
+| `/dev-tools?address=<C...>&network=<mainnet\|testnet>` | An on-chain contract |
+| `/dev-tools?fixture=<name>` | A sample |
+| `/dev-tools?wasm=<https url>` | A WASM downloaded by the page. The host must allow cross-origin requests, and the file must be under the 5 MB upload limit |
+| `/dev-tools#wasm=<base64url>` | A WASM carried in the link. A fragment is never sent to a server, so nothing leaves the browser until the page calls the Dev Tools API |
+
+Add `&version=<soroban-ret version>` to pick a version. The link stays in the address bar after loading, so a refresh or a copied share link opens the same contract.
+
 ## Running locally
 
 ### 1. Backend
