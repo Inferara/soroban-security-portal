@@ -1473,6 +1473,11 @@ namespace SorobanSecurityPortalApi.Migrations
                         .HasColumnType("text")
                         .HasColumnName("status");
 
+                    b.PrimitiveCollection<List<string>>("WasmHashes")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("wasm_hashes");
+
                     b.HasKey("Id")
                         .HasName("pk_report");
 

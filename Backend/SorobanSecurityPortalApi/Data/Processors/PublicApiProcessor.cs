@@ -76,6 +76,7 @@ namespace SorobanSecurityPortalApi.Data.Processors
                     Name = r.Name,
                     Date = r.Date,
                     MdFile = includeContent ? r.MdFile : "",
+                    WasmHashes = r.WasmHashes,
                     Protocol = r.Protocol == null ? null : new ProtocolModel
                     {
                         Id = r.Protocol.Id,

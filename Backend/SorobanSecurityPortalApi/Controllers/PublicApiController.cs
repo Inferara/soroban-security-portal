@@ -89,6 +89,7 @@ namespace SorobanSecurityPortalApi.Controllers
             [FromQuery, SwaggerParameter("Protocol id or name.")] string? protocol,
             [FromQuery, SwaggerParameter("Auditor id or name.")] string? auditor,
             [FromQuery, SwaggerParameter("Company id or name.")] string? company,
+            [FromQuery, SwaggerParameter("SHA-256 of a contract wasm (64 hex). Only reports that audited exactly that code.")] string? wasm,
             [FromQuery, SwaggerParameter("Report date from (ISO 8601, UTC).")] DateTime? from,
             [FromQuery, SwaggerParameter("Report date to (ISO 8601, UTC).")] DateTime? to,
             [FromQuery, SwaggerParameter("Page number, starting at 1.")] int? page,
@@ -96,7 +97,7 @@ namespace SorobanSecurityPortalApi.Controllers
         {
             var request = new PublicReportQuery
             {
-                Query = query, Protocol = protocol, Auditor = auditor, Company = company,
+                Query = query, Protocol = protocol, Auditor = auditor, Company = company, Wasm = wasm,
                 From = from, To = to, Page = page, PageSize = pageSize,
             };
             return ToResult(await _runner.Run(ApiUsageSource.Rest, PublicApiOperations.SearchReports,
