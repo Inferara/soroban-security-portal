@@ -62,6 +62,7 @@ namespace SorobanSecurityPortalApi.Models.ViewModels
         public string Url { get; set; } = "";
         // The original report PDF.
         public string DownloadUrl { get; set; } = "";
+        public List<string> WasmHashes { get; set; } = new();
     }
 
     public class PublicReportDetail : PublicReportSummary
@@ -134,6 +135,7 @@ namespace SorobanSecurityPortalApi.Models.ViewModels
         public string? Protocol { get; set; }
         public string? Auditor { get; set; }
         public string? Company { get; set; }
+        public string? Wasm { get; set; }
         public DateTime? From { get; set; }
         public DateTime? To { get; set; }
         public int? Page { get; set; }
