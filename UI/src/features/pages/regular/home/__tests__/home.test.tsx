@@ -1,0 +1,81 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { renderWithRoute, screen, waitFor, within } from '../../../../../__tests__/test-utils';
+import * as api from '../../../../../api/soroban-security-portal/soroban-security-portal-api';
+import { Home } from '../home';
+
+vi.mock('react-ga4', () => ({ default: { send: vi.fn(), event: vi.fn() } }));
+vi.mock('../../../../../api/soroban-security-portal/soroban-security-portal-api');
+vi.mock('../galaxy-canvas', () => ({ GalaxyCanvas: () => null }));
+vi.mock('../vulnerability-pie-chart', () => ({ VulnerabilityPieChart: () => null }));
+vi.mock('../roles-info', () => ({ RolesInfo: () => null }));
+
+const finding = (id: number, reportId: number, date: string, severity = 'High') =>
+  ({ id, reportId, date, severity, title: `Finding ${id}`, protocolName: 'Example Swap' }) as any;
+
+const FINDINGS = [
+  finding(1, 1, '2025-06-01T00:00:00Z'),
+  finding(2, 1, '2025-06-01T00:00:00Z', 'critical'),
+  finding(3, 1, '2025-06-01T00:00:00Z'),
+  finding(4, 2, '2025-05-01T00:00:00Z'),
+  finding(5, 2, '2025-05-02T00:00:00Z'),
+  finding(6, 3, '2025-04-01T00:00:00Z'),
+  finding(7, 4, '2025-03-01T00:00:00Z'),
+];
+
+const REPORTS = Array.from({ length: 7 }, (_, i) =>
+  ({ id: i + 1, name: `Audit ${i + 1}`, auditorName: 'Auditor A', date: '2025-06-15T12:00:00Z' })) as any[];
+
+const links = (region: HTMLElement) => within(region).getAllByRole('link').map(a => a.getAttribute('href'));
+const list = (name: string) => screen.findByRole('region', { name });
+
+beforeEach(() => {
+  vi.mocked(api.getVulnerabilitiesStatistics).mockReset().mockResolvedValue({
+    total: 15, bySeverity: { critical: 1, high: 2, medium: 3, low: 4, note: 5 }, byTag: {}, byCategory: {},
+  });
+  vi.mocked(api.getVulnerabilitiesCall).mockReset().mockResolvedValue(FINDINGS);
+  vi.mocked(api.getReportsCall).mockReset().mockResolvedValue(REPORTS);
+});
+
+describe('Home', () => {
+  it('links each severity total to its findings', async () => {
+    renderWithRoute(<Home />, '/');
+    const totals = await screen.findByRole('navigation', { name: 'Findings by severity' });
+    expect(within(totals).getAllByRole('link').map(a => a.textContent)).toEqual(['1Critical', '2High', '3Medium', '4Low', '5Note']);
+    expect(links(totals)[0]).toBe('/vulnerabilities?severity=Critical');
+  });
+
+  it('asks for the statistics once', async () => {
+    renderWithRoute(<Home />, '/');
+    await screen.findByRole('navigation', { name: 'Findings by severity' });
+    expect(api.getVulnerabilitiesStatistics).toHaveBeenCalledOnce();
+  });
+
+  it('hides the totals when they do not load', async () => {
+    vi.mocked(api.getVulnerabilitiesStatistics).mockRejectedValue(new Error('down'));
+    renderWithRoute(<Home />, '/');
+    await screen.findByText('Audit 1');
+    expect(screen.queryByRole('navigation', { name: 'Findings by severity' })).not.toBeInTheDocument();
+  });
+
+  it('lists the newest serious findings, at most two of a report, the worst first', async () => {
+    renderWithRoute(<Home />, '/');
+    await screen.findByText('Finding 2');
+    expect(links(await list('Latest critical and high findings'))).toEqual(
+      ['/vulnerabilities', ...[2, 3, 5, 4, 6].map(id => `/vulnerability/${id}`)]);
+    expect(screen.getByText('Critical · Example Swap')).toBeInTheDocument();
+  });
+
+  it('lists the five newest reports', async () => {
+    renderWithRoute(<Home />, '/');
+    await screen.findByText('Audit 1');
+    expect(links(await list('Latest reports'))).toEqual(['/reports', ...[1, 2, 3, 4, 5].map(id => `/report/${id}`)]);
+    expect(api.getReportsCall).toHaveBeenCalledWith({ sortBy: 'date', sortDirection: 'desc' });
+  });
+
+  it('leaves out a list that does not load', async () => {
+    vi.mocked(api.getVulnerabilitiesCall).mockRejectedValue(new Error('down'));
+    renderWithRoute(<Home />, '/');
+    expect(await screen.findByText('Audit 1')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText('Latest critical and high findings')).not.toBeInTheDocument());
+  });
+});

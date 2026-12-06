@@ -6,11 +6,17 @@ import DescriptionRoundedIcon from "@mui/icons-material/DescriptionRounded";
 import HubRoundedIcon from "@mui/icons-material/HubRounded";
 import VerifiedUserRoundedIcon from "@mui/icons-material/VerifiedUserRounded";
 import { AnimatedSuperscriptCounter } from "./statistics-counter";
-import { useVulnerabilityStatistics } from "./hooks";
+import { VulnerabilityStatisticsState } from "./hooks";
 import { useTheme } from "../../../../contexts/ThemeContext";
 import { useReducedMotion } from "../../../../hooks/useReducedMotion";
 
-export type StatisticsChangeProps = Record<string, never>;
+export type StatisticsChangeProps = Pick<
+  VulnerabilityStatisticsState,
+  | "vulnerabilitiesStatisticsChange"
+  | "reportsStatisticsChange"
+  | "protocolsStatisticsChange"
+  | "auditorsStatisticsChange"
+>;
 
 interface StatCardProps {
   icon: ReactNode;
@@ -37,7 +43,7 @@ const StatCard: FC<StatCardProps> = ({ icon, total, delta, label, accent }) => {
       sx={{
         position: "relative",
         overflow: "hidden",
-        p: { xs: 3, md: 3.5 },
+        p: { xs: 2, sm: 3, md: 3.5 },
         borderRadius: 4,
         backgroundColor: tokens.surface,
         border: "1px solid",
@@ -136,7 +142,7 @@ const StatCard: FC<StatCardProps> = ({ icon, total, delta, label, accent }) => {
 
       <Typography
         variant="subtitle1"
-        sx={{ mt: 1, textTransform: "uppercase", letterSpacing: "0.08em", fontWeight: 700, color: "text.secondary" }}
+        sx={{ mt: 1, fontSize: { xs: "0.75rem", sm: "1rem" }, textTransform: "uppercase", letterSpacing: "0.08em", fontWeight: 700, color: "text.secondary" }}
       >
         {label}
       </Typography>
@@ -144,13 +150,12 @@ const StatCard: FC<StatCardProps> = ({ icon, total, delta, label, accent }) => {
   );
 };
 
-export const StatisticsChanges: FC<StatisticsChangeProps> = () => {
-  const {
-    vulnerabilitiesStatisticsChange,
-    reportsStatisticsChange,
-    protocolsStatisticsChange,
-    auditorsStatisticsChange,
-  } = useVulnerabilityStatistics();
+export const StatisticsChanges: FC<StatisticsChangeProps> = ({
+  vulnerabilitiesStatisticsChange,
+  reportsStatisticsChange,
+  protocolsStatisticsChange,
+  auditorsStatisticsChange,
+}) => {
   const { tokens } = useTheme();
 
   const items: StatCardProps[] = [
@@ -202,7 +207,7 @@ export const StatisticsChanges: FC<StatisticsChangeProps> = () => {
         sx={{
           display: "grid",
           gap: { xs: 2, md: 3 },
-          gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr", md: "repeat(4, 1fr)" },
+          gridTemplateColumns: { xs: "repeat(2, minmax(0, 1fr))", md: "repeat(4, 1fr)" },
         }}
       >
         {items.map((it) => (

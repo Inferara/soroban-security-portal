@@ -8,6 +8,9 @@ import { VulnerabilityPieChart } from './vulnerability-pie-chart';
 import { VulnerabilityTable } from './vulnerability-table';
 import ReactGA from 'react-ga4';
 import { StatisticsChanges } from './statistics-changes';
+import { SeverityTotals } from './severity-totals';
+import { Latest } from './latest';
+import { useVulnerabilityStatistics } from './hooks';
 import { useState, useEffect } from 'react';
 import { RolesInfo } from './roles-info';
 import { RevealOnScroll } from '../../../../components/common/RevealOnScroll';
@@ -22,6 +25,7 @@ export const Home: FC = () => {
   const reduced = useReducedMotion();
   const [parallax, setParallax] = useState({ x: 0, y: 0 });
   const showTable = false;
+  const statistics = useVulnerabilityStatistics();
 
   const handleHeroMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
     if (reduced) return;
@@ -65,12 +69,12 @@ export const Home: FC = () => {
         sx={{
           position: 'relative',
           zIndex: 1,
-          minHeight: '100vh',
+          minHeight: { xs: 'auto', md: '72vh' },
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
           justifyContent: 'center',
-          pt: { xs: '40px', sm: 0 },
+          pt: { xs: '40px', md: '56px' },
           overflow: 'hidden',
         }}
       >
@@ -265,6 +269,10 @@ export const Home: FC = () => {
           </Box>
         </Box>
 
+        <Box sx={{ position: 'relative', zIndex: 3, width: '100%', boxSizing: 'border-box', display: 'flex', justifyContent: 'center', px: 2, mt: { xs: 4, md: 5 }, pb: { xs: 4, md: 10 } }}>
+          <SeverityTotals statistics={statistics.statistics} />
+        </Box>
+
         {/* Scroll cue */}
         <Box
           sx={{
@@ -286,29 +294,29 @@ export const Home: FC = () => {
       </Box>
 
       <RevealOnScroll>
-        <Box sx={{ pt: 10 }}>
-          <StatisticsChanges />
+        <Box sx={{ pt: 4 }}>
+          <Latest />
         </Box>
       </RevealOnScroll>
-      <RevealOnScroll delay={120}>
+      <RevealOnScroll>
         <Box sx={{ pt: 10 }}>
-          <RolesInfo isCompact={isOnSmallScreen} />
+          <StatisticsChanges {...statistics} />
         </Box>
       </RevealOnScroll>
       {/* Vulnerability Statistics Pie Chart */}
      {!isOnSmallScreen && (
-      <RevealOnScroll delay={240}>
+      <RevealOnScroll delay={120}>
         <Box
           sx={{
             width: '100%',
             display: 'flex',
             justifyContent: 'center',
             alignItems: 'center',
-            pt: { xs: 10, md: 20 },
-            pb: 20
+            pt: 10
           }}
         >
           <VulnerabilityPieChart
+            statistics={statistics}
             height={350}
             width={350}
           />
@@ -319,6 +327,11 @@ export const Home: FC = () => {
           )}
         </Box>
       </RevealOnScroll>)}
+      <RevealOnScroll>
+        <Box sx={{ pt: 10, pb: { xs: 4, md: 10 } }}>
+          <RolesInfo isCompact={isOnSmallScreen} />
+        </Box>
+      </RevealOnScroll>
     </Box>
   );
 };
