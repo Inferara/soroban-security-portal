@@ -8,12 +8,15 @@ const COUNT = 5;
 /** One audit can bring dozens of findings; more than two would fill the list. */
 const FINDINGS_PER_REPORT = 2;
 
-const isCritical = (finding: Vulnerability) => finding.severity.toLowerCase() === 'critical';
+const isCritical = (finding: Vulnerability) => finding.severity?.toLowerCase() === 'critical';
+
+// One without a date goes last.
+const time = (finding: Vulnerability) => new Date(finding.date).getTime() || 0;
 
 // The findings of one audit often have the same date, so the worst go first.
 function pickFindings(findings: Vulnerability[]): Vulnerability[] {
   const sorted = [...findings].sort((a, b) =>
-    new Date(b.date).getTime() - new Date(a.date).getTime()
+    time(b) - time(a)
     || Number(isCritical(b)) - Number(isCritical(a))
     || b.id - a.id);
   const perReport = new Map<number, number>();
@@ -40,9 +43,9 @@ export const useLatest = () => {
       page: 1,
       pageSize: 100,
       includeDescription: false,
-    }).then(found => setFindings(pickFindings(found)), () => setFindings([]));
+    }).then(found => setFindings(pickFindings(found))).catch(() => setFindings([]));
     getReportsCall({ sortBy: 'date', sortDirection: 'desc' })
-      .then(found => setReports(found.slice(0, COUNT)), () => setReports([]));
+      .then(found => setReports(found.slice(0, COUNT))).catch(() => setReports([]));
   }, []);
 
   return { findings, reports };

@@ -269,8 +269,8 @@ export const Home: FC = () => {
           </Box>
         </Box>
 
-        <Box sx={{ position: 'relative', zIndex: 3, width: '100%', boxSizing: 'border-box', display: 'flex', justifyContent: 'center', px: 2, mt: { xs: 4, md: 5 }, pb: { xs: 4, md: 10 } }}>
-          <SeverityTotals statistics={statistics.statistics} />
+        <Box sx={{ position: 'relative', zIndex: 3, width: '100%', boxSizing: 'border-box', display: 'flex', justifyContent: 'center', px: 2, pb: { xs: 4, md: 10 } }}>
+          <SeverityTotals {...statistics} />
         </Box>
 
         {/* Scroll cue */}

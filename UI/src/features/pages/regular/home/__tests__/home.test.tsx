@@ -2,11 +2,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderWithRoute, screen, waitFor, within } from '../../../../../__tests__/test-utils';
 import * as api from '../../../../../api/soroban-security-portal/soroban-security-portal-api';
 import { Home } from '../home';
+import { VulnerabilityPieChart } from '../vulnerability-pie-chart';
 
 vi.mock('react-ga4', () => ({ default: { send: vi.fn(), event: vi.fn() } }));
 vi.mock('../../../../../api/soroban-security-portal/soroban-security-portal-api');
 vi.mock('../galaxy-canvas', () => ({ GalaxyCanvas: () => null }));
-vi.mock('../vulnerability-pie-chart', () => ({ VulnerabilityPieChart: () => null }));
+vi.mock('@mui/x-charts/PieChart', () => ({ PieChart: () => null }));
 vi.mock('../roles-info', () => ({ RolesInfo: () => null }));
 
 const finding = (id: number, reportId: number, date: string, severity = 'High') =>
@@ -50,11 +51,12 @@ describe('Home', () => {
     expect(api.getVulnerabilitiesStatistics).toHaveBeenCalledOnce();
   });
 
-  it('hides the totals when they do not load', async () => {
+  it('leaves out the totals when they do not load', async () => {
     vi.mocked(api.getVulnerabilitiesStatistics).mockRejectedValue(new Error('down'));
     renderWithRoute(<Home />, '/');
-    await screen.findByText('Audit 1');
-    expect(screen.queryByRole('navigation', { name: 'Findings by severity' })).not.toBeInTheDocument();
+    // Not even its empty space is left; `hidden` also finds what can't be seen.
+    await waitFor(() =>
+      expect(screen.queryByRole('navigation', { name: 'Findings by severity', hidden: true })).not.toBeInTheDocument());
   });
 
   it('lists the newest serious findings, at most two of a report, the worst first', async () => {
@@ -63,6 +65,25 @@ describe('Home', () => {
     expect(links(await list('Latest critical and high findings'))).toEqual(
       ['/vulnerabilities', ...[2, 3, 5, 4, 6].map(id => `/vulnerability/${id}`)]);
     expect(screen.getByText('Critical · Example Swap')).toBeInTheDocument();
+  });
+
+  it('lists findings that have no severity or date', async () => {
+    vi.mocked(api.getVulnerabilitiesCall).mockResolvedValue([
+      { ...finding(1, 1, ''), date: null, severity: null },
+      { ...finding(2, 2, ''), date: undefined, severity: undefined },
+      finding(3, 3, '2025-06-01T00:00:00Z'),
+    ] as any[]);
+    renderWithRoute(<Home />, '/');
+    await screen.findByText('Finding 1');
+    expect(links(await list('Latest critical and high findings')).slice(1)).toEqual([3, 2, 1].map(id => `/vulnerability/${id}`));
+  });
+
+  it('leaves out a list that makes no sense', async () => {
+    vi.mocked(api.getVulnerabilitiesCall).mockResolvedValue([null] as any[]);
+    vi.mocked(api.getReportsCall).mockResolvedValue(null as any);
+    renderWithRoute(<Home />, '/');
+    await waitFor(() => expect(screen.queryByText('Latest critical and high findings')).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText('Latest reports')).not.toBeInTheDocument());
   });
 
   it('lists the five newest reports', async () => {
@@ -77,5 +98,16 @@ describe('Home', () => {
     renderWithRoute(<Home />, '/');
     expect(await screen.findByText('Audit 1')).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByText('Latest critical and high findings')).not.toBeInTheDocument());
+  });
+});
+
+describe('VulnerabilityPieChart', () => {
+  // Each update is a new array, so updating on every render would never end.
+  it('does not update the data by itself', () => {
+    const updatePieChartData = vi.fn();
+    const statistics = { pieChartData: [], loading: false, error: 'down', updatePieChartData } as any;
+    renderWithRoute(<VulnerabilityPieChart statistics={statistics} />, '/');
+    expect(screen.getByText('down')).toBeInTheDocument();
+    expect(updatePieChartData).not.toHaveBeenCalled();
   });
 });

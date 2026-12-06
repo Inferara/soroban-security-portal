@@ -22,7 +22,7 @@ interface LatestListProps {
 }
 
 // Some are stored in lower case.
-const capitalized = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+const capitalized = (text?: string) => text && text.charAt(0).toUpperCase() + text.slice(1);
 const joined = (...parts: (string | undefined)[]) => parts.filter(Boolean).join(' · ');
 
 /** The newest critical and high findings, and the newest reports. */

@@ -8,9 +8,10 @@ import { SeverityDot } from './severity-dot';
 const SEVERITIES = ['Critical', 'High', 'Medium', 'Low', 'Note'] as const;
 
 /** How many findings of each severity there are, each a link to them. */
-export const SeverityTotals: FC<{ statistics: VulnerabilityStatisticsState['statistics'] }> = ({ statistics }) => {
+export const SeverityTotals: FC<Pick<VulnerabilityStatisticsState, 'statistics' | 'loading'>> = ({ statistics, loading }) => {
   const { tokens } = useTheme();
   const loaded = statistics.total > 0;
+  if (!loaded && !loading) return null;
 
   return (
     <Box
@@ -19,6 +20,7 @@ export const SeverityTotals: FC<{ statistics: VulnerabilityStatisticsState['stat
       sx={{
         display: 'grid',
         gridTemplateColumns: 'repeat(5, minmax(0, 1fr))',
+        mt: { xs: 4, md: 5 },
         width: '100%',
         boxSizing: 'border-box',
         maxWidth: 640,
@@ -28,7 +30,7 @@ export const SeverityTotals: FC<{ statistics: VulnerabilityStatisticsState['stat
         border: '1px solid',
         borderColor: tokens.surfaceBorder,
         backdropFilter: 'blur(8px)',
-        // It keeps its place, so that nothing moves when the numbers come.
+        // It keeps its place while it loads, so that nothing moves when the numbers come.
         visibility: loaded ? 'visible' : 'hidden',
       }}
     >
