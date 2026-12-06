@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   getSeveritiesCall,
   getTagsCall,
@@ -9,11 +9,9 @@ import {
   getCompanyListDataCall,
   getVulnerabilitiesWithTotalCall
 } from '../../../../../api/soroban-security-portal/soroban-security-portal-api';
-import { useAppDispatch } from '../../../../../app/hooks';
-import { 
+import {
   Vulnerability,
-  VulnerabilitySearch, 
-  VulnerabilitySeverity, 
+  VulnerabilitySeverity,
   VulnerabilitySource,
 } from '../../../../../api/soroban-security-portal/models/vulnerability';
 import { Report } from '../../../../../api/soroban-security-portal/models/report';
@@ -21,8 +19,52 @@ import { ProtocolItem } from '../../../../../api/soroban-security-portal/models/
 import { AuditorItem } from '../../../../../api/soroban-security-portal/models/auditor';
 import { TagItem } from '../../../../../api/soroban-security-portal/models/tag';
 import { CompanyItem } from '../../../../../api/soroban-security-portal/models/company';
+import { toSearch, VulnerabilityFilters } from '../vulnerability-filters';
 
-export const useVulnerabilities = () => {
+interface Answer {
+  /** The request this answers. */
+  request: string;
+  items: Vulnerability[];
+  total: number;
+  failed: boolean;
+}
+
+/** The findings that match the filters. */
+export const useVulnerabilities = (filters: VulnerabilityFilters) => {
+  const [answer, setAnswer] = useState<Answer>({ request: '', items: [], total: 0, failed: false });
+  const [attempt, setAttempt] = useState(1);
+
+  const search = JSON.stringify(toSearch(filters));
+  const request = `${attempt} ${search}`;
+
+  useEffect(() => {
+    let outdated = false;
+    getVulnerabilitiesWithTotalCall(JSON.parse(search)).then(
+      ({ items, total }) => {
+        if (!outdated) setAnswer({ request, items, total, failed: false });
+      },
+      () => {
+        if (!outdated) setAnswer({ request, items: [], total: 0, failed: true });
+      },
+    );
+    return () => {
+      outdated = true;
+    };
+  }, [request]);
+
+  const retry = useCallback(() => setAttempt(n => n + 1), []);
+
+  return {
+    vulnerabilitiesList: answer.items,
+    totalItems: answer.total,
+    failed: answer.failed,
+    isLoading: answer.request !== request,
+    retry,
+  };
+};
+
+/** What the visitor can filter by. */
+export const useVulnerabilityOptions = () => {
   const [severitiesList, setSeveritiesList] = useState<VulnerabilitySeverity[]>([]);
   const [tagsList, setTagsList] = useState<TagItem[]>([]);
   const [protocolsList, setProtocolsList] = useState<ProtocolItem[]>([]);
@@ -30,116 +72,18 @@ export const useVulnerabilities = () => {
   const [auditorsList, setAuditorsList] = useState<AuditorItem[]>([]);
   const [sourceList, setSourceList] = useState<VulnerabilitySource[]>([]);
   const [reportsList, setReportsList] = useState<Report[]>([]);
-  const [vulnerabilitiesList, setVulnerabilitiesList] = useState<Vulnerability[]>([]);
-  const [totalItems, setTotalItems] = useState(0);
-  const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
-  const [isLoadingInitial, setIsLoadingInitial] = useState(true);
-  const dispatch = useAppDispatch();
 
-  const getSeverities = async (): Promise<void> => {
-    const response = await getSeveritiesCall();
-    setSeveritiesList(response);
-  };
-
-  const getTags = async (): Promise<void> => {
-    const response = await getTagsCall();
-    setTagsList(response);
-  };
-
-  const getProtocols = async (): Promise<void> => {
-    const response = await getProtocolListDataCall();
-    setProtocolsList(response);
-  };
-
-  const getCompanies = async (): Promise<void> => {
-    const response = await getCompanyListDataCall();
-    setCompaniesList(response);
-  };
-
-  const getAuditors = async (): Promise<void> => {
-    const response = await getAuditorListDataCall();
-    setAuditorsList(response);
-  };
-
-  const getSource = async (): Promise<void> => {
-    const response = await getSourceCall();
-    setSourceList(response);
-  };
-
-  const searchVulnerabilities = async (vulnerabilitySearch?: VulnerabilitySearch): Promise<void> => {
-    if (!vulnerabilitySearch) {
-      vulnerabilitySearch = {
-        severities: [],
-        tags: [],
-        protocols: [],
-        reports: [],
-        page: currentPage,
-        pageSize: pageSize
-      };
-    } else {
-      vulnerabilitySearch.page = vulnerabilitySearch.page || currentPage;
-      vulnerabilitySearch.pageSize = vulnerabilitySearch.pageSize || pageSize;
-    }
-    // This page lazy-loads each description on card expand, so keep the list payload light.
-    vulnerabilitySearch.includeDescription = false;
-    setIsLoadingInitial(true);
-    const response = await getVulnerabilitiesWithTotalCall(vulnerabilitySearch);
-    setVulnerabilitiesList(response.items);
-    setTotalItems(response.total);
-    setIsLoadingInitial(false);
-  };
-
-  const getReports = async (): Promise<void> => {
-    const response = await getReportListDataCall();
-    setReportsList(response);
-  };
-
-  const setPage = (page: number) => {
-    setCurrentPage(page);
-  };
-
-  const setItemsPerPage = (size: number) => {
-    setPageSize(size);
-    setCurrentPage(1);
-  };
-
-  // Set the current page
   useEffect(() => {
-    void getSeverities();
-    void getTags();
-    void getCompanies();
-    void getProtocols();
-    void getAuditors();
-    void getSource();
-    void getReports();
+    // The API client has already shown the error; without its list, that one filter is empty.
+    const load = <T>(call: Promise<T>, set: (value: T) => void) => void call.then(set, () => undefined);
+    load(getSeveritiesCall(), setSeveritiesList);
+    load(getTagsCall(), setTagsList);
+    load(getCompanyListDataCall(), setCompaniesList);
+    load(getProtocolListDataCall(), setProtocolsList);
+    load(getAuditorListDataCall(), setAuditorsList);
+    load(getSourceCall(), setSourceList);
+    load(getReportListDataCall(), setReportsList);
+  }, []);
 
-    // Initial search with pagination
-    void searchVulnerabilities({
-      severities: [],
-      tags: [],
-      protocols: [],
-      reports: [],
-      page: 1,
-      pageSize: 10
-    });
-  }, [dispatch]);
-
-  return {
-    severitiesList,
-    tagsList,
-    companiesList,
-    protocolsList,
-    auditorsList,
-    sourceList,
-    vulnerabilitiesList,
-    reportsList,
-    searchVulnerabilities,
-    totalItems,
-    currentPage,
-    pageSize,
-    setPage,
-    setItemsPerPage,
-    isLoadingInitial
-  };
+  return { severitiesList, tagsList, companiesList, protocolsList, auditorsList, sourceList, reportsList };
 };
