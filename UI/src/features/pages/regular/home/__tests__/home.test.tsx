@@ -95,6 +95,45 @@ describe('Home', () => {
     expect(screen.getByText('Critical · Example Swap')).toBeInTheDocument();
   });
 
+  describe('when two reports fill the first page', () => {
+    const page1 = Array.from({ length: 100 }, (_, i) => finding(i + 1, i % 2, '2025-06-01T00:00:00Z'));
+    const page2 = [page1[0], finding(201, 2, '2025-05-03T00:00:00Z'), finding(202, 3, '2025-05-02T00:00:00Z')];
+    const shown = async () => {
+      await screen.findByText('Finding 100');
+      return links(await list('Latest critical and high findings')).slice(1);
+    };
+    const pages = () => vi.mocked(api.getVulnerabilitiesCall).mock.calls.map(([search]) => search!.page);
+
+    it('asks for the next page, once', async () => {
+      vi.mocked(api.getVulnerabilitiesCall).mockImplementation(async search => (search!.page === 1 ? page1 : page2));
+      renderWithRoute(<Home />, '/');
+      expect(await shown()).toEqual([100, 99, 98, 97, 201].map(id => `/vulnerability/${id}`));
+      expect(pages()).toEqual([1, 2]);
+    });
+
+    it('asks no further when that page is the same', async () => {
+      vi.mocked(api.getVulnerabilitiesCall).mockResolvedValue(page1);
+      renderWithRoute(<Home />, '/');
+      expect(await shown()).toHaveLength(4);
+      expect(pages()).toEqual([1, 2]);
+    });
+
+    it('shows what it has when the next page does not load', async () => {
+      vi.mocked(api.getVulnerabilitiesCall).mockImplementation(async search => {
+        if (search!.page === 2) throw new Error('down');
+        return page1;
+      });
+      renderWithRoute(<Home />, '/');
+      expect(await shown()).toHaveLength(4);
+    });
+  });
+
+  it('asks for one page when that is enough', async () => {
+    renderWithRoute(<Home />, '/');
+    await screen.findByText('Finding 2');
+    expect(api.getVulnerabilitiesCall).toHaveBeenCalledOnce();
+  });
+
   it('lists findings that have no severity or date', async () => {
     vi.mocked(api.getVulnerabilitiesCall).mockResolvedValue([
       { ...finding(1, 1, ''), date: null, severity: null },
