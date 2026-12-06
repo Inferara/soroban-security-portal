@@ -117,9 +117,9 @@ namespace SorobanSecurityPortalApi.Tests.PublicApi
         }
     }
 
-    // The tag filters use jsonb operators that the in-memory test provider cannot run. These
-    // tests ask the real PostgreSQL provider for the SQL (no database is contacted).
-    public class TagFilterSqlTests
+    // The tag filters use jsonb operators that the in-memory test provider cannot run, and the
+    // severity filter must become SQL too. These tests ask the real PostgreSQL provider for the SQL (no database is contacted).
+    public class FilterSqlTests
     {
         private static Db BuildDb()
         {
@@ -159,6 +159,21 @@ namespace SorobanSecurityPortalApi.Tests.PublicApi
                 .ToQueryString();
 
             sql.Should().Contain("@>");
+        }
+
+        [Fact]
+        public void Severities_Are_Compared_In_Lower_Case()
+        {
+            using var db = BuildDb();
+            var severities = new List<string?> { "high" };
+
+            // The same predicate as VulnerabilityProcessor.BuildFilteredQuery (Severities).
+            var sql = db.Vulnerability
+                .Where(v => severities.Contains(v.Severity.ToLower()))
+                .Select(v => v.Id)
+                .ToQueryString();
+
+            sql.Should().Contain("lower(");
         }
 
         [Fact]

@@ -326,8 +326,6 @@ namespace SorobanSecurityPortalApi.Services.PublicApi
             return parts.Count > 0 ? parts : null;
         }
 
-        // Severity is stored in mixed case ("High" and "high" both exist), and the search filter
-        // is a case-sensitive IN, so ask for both spellings.
         private static List<string>? ParseSeverities(string? value)
         {
             var parts = SplitList(value);
@@ -339,7 +337,6 @@ namespace SorobanSecurityPortalApi.Services.PublicApi
                 if (!Severities.Contains(lower))
                     throw new PublicApiValidationException($"Unknown severity '{part}'. Use one of: {string.Join(", ", Severities)}.");
                 result.Add(lower);
-                result.Add(char.ToUpperInvariant(lower[0]) + lower[1..]);
             }
             return result;
         }
