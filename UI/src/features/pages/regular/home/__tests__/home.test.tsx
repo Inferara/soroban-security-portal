@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { renderWithRoute, screen, waitFor, within } from '../../../../../__tests__/test-utils';
+import { act, renderWithRoute, screen, userEvent, waitFor, within } from '../../../../../__tests__/test-utils';
 import * as api from '../../../../../api/soroban-security-portal/soroban-security-portal-api';
 import { Home } from '../home';
 import { VulnerabilityPieChart } from '../vulnerability-pie-chart';
@@ -33,7 +33,7 @@ const list = (name: string) => screen.findByRole('region', { name });
 beforeEach(() => {
   PieChart.mockClear();
   vi.mocked(api.getVulnerabilitiesStatistics).mockReset().mockResolvedValue({
-    total: 15, bySeverity: { critical: 1, high: 2, medium: 3, low: 4, note: 5 }, byTag: {}, byCategory: {},
+    total: 15, bySeverity: { critical: 1, high: 2, medium: 3, low: 4, note: 5 }, byTag: {}, byCategory: { Valid: 15 },
   });
   vi.mocked(api.getVulnerabilitiesCall).mockReset().mockResolvedValue(FINDINGS);
   vi.mocked(api.getReportsCall).mockReset().mockResolvedValue(REPORTS);
@@ -59,6 +59,24 @@ describe('Home', () => {
     const { data } = PieChart.mock.lastCall![0].series[0];
     expect(data.map(({ id, value }: any) => [id, value])).toEqual(
       [['note', 5], ['low', 4], ['medium', 3], ['high', 2], ['critical', 1]]);
+  });
+
+  it('keeps the chart and its buttons together when the window is narrow for a while', async () => {
+    const resize = (width: number) => act(() => {
+      vi.stubGlobal('innerWidth', width);
+      window.dispatchEvent(new Event('resize'));
+    });
+    const pressed = () => screen.getByRole('button', { name: 'By Category' }).getAttribute('aria-pressed');
+    const drawn = () => PieChart.mock.lastCall![0].series[0].data.map((d: any) => d.id);
+
+    renderWithRoute(<Home />, '/');
+    await userEvent.click(await screen.findByRole('button', { name: 'By Category' }));
+    resize(400);
+    expect(screen.queryByRole('button', { name: 'By Category' })).not.toBeInTheDocument();
+    resize(1024);
+    vi.unstubAllGlobals();
+    expect(pressed()).toBe('true');
+    expect(drawn()).toEqual(['Valid']);
   });
 
   it('leaves out the totals when they do not load', async () => {

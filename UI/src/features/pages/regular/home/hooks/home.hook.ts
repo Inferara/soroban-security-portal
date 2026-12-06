@@ -37,6 +37,8 @@ export const useVulnerabilityStatistics = () => {
     total: 0
   });
   const [pieChartData, setPieChartData] = useState<PieChartData[]>([]);
+  // What pieChartData shows now.
+  const [pieChartFilter, setPieChartFilter] = useState<FilterType>('severity');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [vulnerabilitiesStatisticsChange, setVulnerabilitiesStatisticsChange] = useState<StatisticsChanges>();
@@ -158,6 +160,7 @@ export const useVulnerabilityStatistics = () => {
     const stats = mapStatistics(vulnerabilities);
     const pieData = generatePieChartData(filterType, vulnerabilities, stats);
     setPieChartData(pieData);
+    setPieChartFilter(filterType);
   };
 
   const loadStatistics = async () => {
@@ -182,6 +185,7 @@ export const useVulnerabilityStatistics = () => {
 
       const pieData = generatePieChartData('severity', vulns, stats);
       setPieChartData(pieData);
+      setPieChartFilter('severity');
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Failed to load vulnerabilities';
       // For unauthenticated users, silently fall back to empty data instead of surfacing auth errors
@@ -212,6 +216,7 @@ export const useVulnerabilityStatistics = () => {
     vulnerabilities,
     statistics,
     pieChartData,
+    pieChartFilter,
     loading,
     error,
     vulnerabilitiesStatisticsChange,
