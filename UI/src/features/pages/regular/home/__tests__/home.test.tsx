@@ -7,7 +7,8 @@ import { VulnerabilityPieChart } from '../vulnerability-pie-chart';
 vi.mock('react-ga4', () => ({ default: { send: vi.fn(), event: vi.fn() } }));
 vi.mock('../../../../../api/soroban-security-portal/soroban-security-portal-api');
 vi.mock('../galaxy-canvas', () => ({ GalaxyCanvas: () => null }));
-vi.mock('@mui/x-charts/PieChart', () => ({ PieChart: () => null }));
+const PieChart = vi.hoisted(() => vi.fn((_props: any) => null));
+vi.mock('@mui/x-charts/PieChart', () => ({ PieChart }));
 vi.mock('../roles-info', () => ({ RolesInfo: () => null }));
 
 const finding = (id: number, reportId: number, date: string, severity = 'High') =>
@@ -30,6 +31,7 @@ const links = (region: HTMLElement) => within(region).getAllByRole('link').map(a
 const list = (name: string) => screen.findByRole('region', { name });
 
 beforeEach(() => {
+  PieChart.mockClear();
   vi.mocked(api.getVulnerabilitiesStatistics).mockReset().mockResolvedValue({
     total: 15, bySeverity: { critical: 1, high: 2, medium: 3, low: 4, note: 5 }, byTag: {}, byCategory: {},
   });
@@ -49,6 +51,14 @@ describe('Home', () => {
     renderWithRoute(<Home />, '/');
     await screen.findByRole('navigation', { name: 'Findings by severity' });
     expect(api.getVulnerabilitiesStatistics).toHaveBeenCalledOnce();
+  });
+
+  it('draws the severities in the chart', async () => {
+    renderWithRoute(<Home />, '/');
+    await waitFor(() => expect(PieChart).toHaveBeenCalled());
+    const { data } = PieChart.mock.lastCall![0].series[0];
+    expect(data.map(({ id, value }: any) => [id, value])).toEqual(
+      [['note', 5], ['low', 4], ['medium', 3], ['high', 2], ['critical', 1]]);
   });
 
   it('leaves out the totals when they do not load', async () => {
