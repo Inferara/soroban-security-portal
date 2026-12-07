@@ -16,6 +16,11 @@ import { ProtocolItem } from '../../../../../api/soroban-security-portal/models/
 import { AuditorItem } from '../../../../../api/soroban-security-portal/models/auditor';
 import { CompanyItem } from '../../../../../api/soroban-security-portal/models/company';
 import { Vulnerability, VulnerabilitySearch } from '../../../../../api/soroban-security-portal/models/vulnerability';
+import { isValidSeverity } from '../../../../../utils/color-utils';
+
+// The database has both "High" and "high".
+const severityName = (severity: string) =>
+  severity && isValidSeverity(severity) ? severity[0].toUpperCase() + severity.slice(1).toLowerCase() : severity;
 
 interface ReportStatistics {
   totalVulnerabilities: number;
@@ -158,7 +163,8 @@ export const useReportDetails = () => {
       const query: VulnerabilitySearch = {
         reportIds: [reportData.id]
       };
-      const vulnerabilitiesData = await getAllVulnerabilitiesCall(query);
+      const vulnerabilitiesData = (await getAllVulnerabilitiesCall(query))
+        .map(vuln => ({ ...vuln, severity: severityName(vuln.severity) }));
       setVulnerabilities(vulnerabilitiesData);
 
       // Calculate statistics

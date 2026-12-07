@@ -103,6 +103,23 @@ describe('ReportDetails', () => {
     expect(findings()).toHaveLength(5);
   });
 
+  it('counts a severity once, however it is spelled', async () => {
+    vi.mocked(api.getAllVulnerabilitiesCall).mockResolvedValue([
+      finding(1, 'high', 0, []),
+      finding(2, 'High', 0, []),
+      finding(3, 'HIGH', 0, []),
+      finding(4, 'critical', 0, []),
+      finding(5, 'N/A', 0, []),
+    ]);
+    open('/report/7');
+    const severities = await screen.findByRole('group', { name: 'Severity' });
+    expect(within(severities).getAllByRole('button').map(b => b.textContent)).toEqual(['Critical (1)', 'High (3)', 'N/A (1)']);
+    await userEvent.click(within(severities).getByRole('button', { name: 'High (3)' }));
+    expect(findings()).toEqual([1, 2, 3].map(id => `/vulnerability/${id}`));
+    const rows = screen.getAllByRole('link').filter(a => a.getAttribute('href')?.startsWith('/vulnerability/'));
+    rows.forEach(row => expect(within(row).getByText('High')).toBeInTheDocument());
+  });
+
   it('links to the protocol, the company, the auditor and their other reports', async () => {
     open('/report/7');
     expect(await screen.findByRole('link', { name: 'Example Swap' })).toHaveAttribute('href', '/protocol/1');
