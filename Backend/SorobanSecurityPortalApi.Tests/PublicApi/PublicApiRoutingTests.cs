@@ -14,6 +14,7 @@ using Moq;
 using SorobanSecurityPortalApi.Common;
 using SorobanSecurityPortalApi.Common.Data;
 using SorobanSecurityPortalApi.Controllers;
+using SorobanSecurityPortalApi.Data.Processors;
 using SorobanSecurityPortalApi.Migrations;
 using SorobanSecurityPortalApi.Models.DbModels;
 using SorobanSecurityPortalApi.Services.PublicApi;
@@ -132,48 +133,35 @@ namespace SorobanSecurityPortalApi.Tests.PublicApi
             return new Db(new Mock<IDbQuery>().Object, NullLogger<Db>.Instance, new DataSourceProvider(config));
         }
 
+        // The SQL of the search itself.
+        private static string Sql(VulnerabilitySearchModel search)
+        {
+            using var db = BuildDb();
+            return new VulnerabilityProcessor(null!, null!).BuildFilteredQuery(search, db).Select(v => v.Id).ToQueryString();
+        }
+
         [Fact]
         public void A_Tag_With_Several_Spellings_Becomes_An_Any_Of_Filter()
         {
-            using var db = BuildDb();
-            var spellings = new[] { "Access Control", "access control" };
-
-            // The same predicate as VulnerabilityProcessor.BuildFilteredQuery (TagAnyOf).
-            var sql = db.Vulnerability
-                .Where(v => v.Tags != null && EF.Functions.JsonExistAny(v.Tags, spellings))
-                .Select(v => v.Id)
-                .ToQueryString();
+            var sql = Sql(new VulnerabilitySearchModel { TagAnyOf = new List<string[]> { new[] { "Access Control", "access control" } } });
 
             sql.Should().Contain("?|");
         }
 
         [Fact]
-        public void Exact_Tags_Stay_A_Contains_Filter()
+        public void Tags_Are_Compared_In_Lower_Case()
         {
-            using var db = BuildDb();
-            var serialized = JsonSerializer.Serialize(new[] { "Storage" });
+            var sql = Sql(new VulnerabilitySearchModel { Tags = new List<string> { "Storage", "Logic Bug" } });
 
-            var sql = db.Vulnerability
-                .Where(v => v.Tags != null && EF.Functions.JsonContains(v.Tags, serialized))
-                .Select(v => v.Id)
-                .ToQueryString();
-
-            sql.Should().Contain("@>");
+            sql.Should().Contain("lower(tags::text)::jsonb @>").And.Contain(@"[""storage"",""logic bug""]");
         }
 
         [Fact]
         public void Severities_Are_Compared_In_Lower_Case()
         {
-            using var db = BuildDb();
-            var severities = new List<string?> { "high" };
+            var sql = Sql(new VulnerabilitySearchModel { Severities = new List<string> { "HIGH" } });
 
-            // The same predicate as VulnerabilityProcessor.BuildFilteredQuery (Severities).
-            var sql = db.Vulnerability
-                .Where(v => severities.Contains(v.Severity.ToLower()))
-                .Select(v => v.Id)
-                .ToQueryString();
-
-            sql.Should().Contain("lower(");
+            sql.Should().Contain("lower(v.severity)").And.Contain("'high'").And.NotContain("HIGH");
         }
 
         [Fact]
