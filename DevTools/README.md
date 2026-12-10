@@ -203,13 +203,18 @@ Useful flags / env vars (all overridable):
 | `DEVTOOLS_RET_BINARIES` | (empty) — `version=path;…` external CLI engines |
 | `--engines-dir` / `DEVTOOLS_ENGINES_DIR` | (unset) — directory scanned for `soroban-ret-<version>` engine binaries |
 | `DEVTOOLS_MAX_CONCURRENCY` | host parallelism — cap on concurrent disassembly jobs |
-| `DEVTOOLS_CORS_ALLOW_ORIGINS` | `*` (any) — comma-separated allowlist to restrict CORS |
+| `DEVTOOLS_CORS_ALLOW_ORIGINS` | `*` (any) — comma-separated allowlist to restrict CORS (the Helm chart sets the portal and the IDE) |
+| `DEVTOOLS_RATE_PER_MINUTE` | `20` — decompile/compile requests per client per minute; `0` = no limit. Over it: `429` with `Retry-After` and kind `rate_limited` |
+| `DEVTOOLS_TRUSTED_PROXIES` | empty — comma-separated addresses/CIDRs of the proxies in front (the portal's nginx); only from them is the client read from `X-Real-Ip`. A trusted peer that sends no `X-Real-Ip` is a caller inside the cluster (the portal API's MCP tools, which keep a per-user allowance) and is not limited |
 
 Builds are serialized (one at a time, shared skeleton project). A failed
 `stellar contract build` doesn't emit cargo's JSON diagnostics, so the service
 re-runs a fast `cargo check` (against the same target, so its deps are already
 warm) to recover precise line/column errors. External CLI engines are bounded by
-a 60s timeout and killed on drop. If the startup SDK pre-warm build fails,
+a 60s timeout and killed on drop. The builtin engine's request is answered
+with an error after 60s too; its thread can't be killed, so it keeps its
+concurrency slot until it ends, and a request waits at most 30s for a free slot
+(then `503`, kind `busy`). If the startup SDK pre-warm build fails,
 `/compile` reports itself unavailable (`compile_enabled: false`) instead of
 erroring per request — the other modes keep working.
 

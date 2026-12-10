@@ -54,6 +54,14 @@ global:
     mainnetRpc: "https://soroban-rpc.mainnet.stellar.gateway.fm"
     testnetRpc: "https://soroban-testnet.stellar.org"
     sorobanSdkVersion: "22.0.8"
+    # Only these pages' scripts may call the Dev Tools API: the portal (which calls it
+    # same-origin through its nginx anyway) and the IDE's Decompile panel.
+    corsAllowOrigins: "https://stellarsecurityportal.com,https://www.stellarsecurityportal.com,https://ide.stellarsecurityportal.com"
+    # Decompile/compile requests per client per minute (0 = no limit). The client is read
+    # from X-Real-Ip (set by the ingress) only when the request comes through the portal's
+    # nginx, i.e. from the pod network.
+    ratePerMinute: "20"
+    trustedProxies: "10.42.0.0/16"
     # Compile runs arbitrary user Rust on the server — off by default. Only
     # enable (--set global.devtools.noCompile=false) once it's sandboxed
     # (read-only/empty-root FS, no network, resource caps) and/or behind auth.
