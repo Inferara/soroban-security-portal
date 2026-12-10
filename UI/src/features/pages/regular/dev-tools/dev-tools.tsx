@@ -30,6 +30,8 @@ import ScienceIcon from '@mui/icons-material/Science';
 import PlayArrowIcon from '@mui/icons-material/PlayArrow';
 import StopCircleIcon from '@mui/icons-material/StopCircle';
 import ShareIcon from '@mui/icons-material/Share';
+import CodeIcon from '@mui/icons-material/Code';
+import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import { useTheme } from '../../../../contexts/ThemeContext';
 import { OutputPanel } from './OutputPanel';
 import { SplitPane } from './SplitPane';
@@ -47,6 +49,7 @@ import {
   getVersions,
   isLikelyContractAddress,
 } from '../../../../api/dev-tools/dev-tools-api';
+import { environment } from '../../../../environments/environment';
 import { DiagnosticsList } from './DiagnosticsList';
 
 const DEFAULT_RUST = `#![no_std]
@@ -76,8 +79,9 @@ const EXAMPLE_ADDRESSES: { label: string; address: string; network: Network }[] 
   { label: 'Blend backstop (mainnet)', address: 'CAQQR5SWBXKIGZKPBZDH3KM5GQ5GUTPKB7JAFCINLZBC5WXPJKRG3IM7', network: 'mainnet' },
 ];
 
-type Mode = 0 | 1 | 2 | 3;
-const MODES = ['compile', 'upload', 'address', 'samples'] as const;
+type Mode = 0 | 1 | 2 | 3 | 4;
+const MODES = ['compile', 'upload', 'address', 'samples', 'ide'] as const;
+const IDE_MODE = 4;
 const LS = {
   source: 'devtools.source',
   version: 'devtools.version',
@@ -102,6 +106,11 @@ export const DevTools: FC = () => {
 
   // shared
   const [mode, setMode] = useState<Mode>(0);
+  // The IDE's frame stays loaded once opened, so switching tabs doesn't reload the IDE.
+  const [ideOpened, setIdeOpened] = useState(false);
+  useEffect(() => {
+    if (mode === IDE_MODE) setIdeOpened(true);
+  }, [mode]);
   const [specOnly, setSpecOnly] = useState(false);
   const [loading, setLoading] = useState(false);
   const [elapsed, setElapsed] = useState(0);
@@ -185,7 +194,7 @@ export const DevTools: FC = () => {
         if (idx >= 0) setMode(idx as Mode);
       } else {
         const lsMode = Number(localStorage.getItem(LS.mode));
-        if (lsMode >= 0 && lsMode <= 3) setMode(lsMode as Mode);
+        if (lsMode >= 0 && lsMode < MODES.length) setMode(lsMode as Mode);
       }
     })();
     return () => {
@@ -529,6 +538,7 @@ export const DevTools: FC = () => {
           <Tab icon={<UploadFileIcon />} iconPosition="start" label="Upload WASM" sx={{ textTransform: 'none' }} />
           <Tab icon={<TravelExploreIcon />} iconPosition="start" label="By Address" sx={{ textTransform: 'none' }} />
           <Tab icon={<ScienceIcon />} iconPosition="start" label="Samples" sx={{ textTransform: 'none' }} />
+          <Tab icon={<CodeIcon />} iconPosition="start" label="IDE" sx={{ textTransform: 'none' }} />
         </Tabs>
       </Paper>
 
@@ -625,6 +635,38 @@ export const DevTools: FC = () => {
           <FormControlLabel sx={{ mb: 1 }} control={<Checkbox checked={specOnly} onChange={(e) => setSpecOnly(e.target.checked)} />} label="Spec only" />
           <SamplesGrid fixtures={fixtures} selected={selectedFixture} disabled={loading} onPick={(name) => { setSelectedFixture(name); void doFixture(name, selectedVersion); }} />
           {statusBlock}
+        </Box>
+      )}
+
+      {/* Mode: IDE — the Stellar Security Portal IDE in a frame */}
+      {ideOpened && (
+        <Box sx={{ display: mode === IDE_MODE ? 'block' : 'none' }}>
+          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ mb: 1.5, alignItems: { sm: 'center' }, justifyContent: 'space-between' }}>
+            <Typography variant="body2" color="text.secondary">
+              Write, test, audit and deploy Soroban contracts in the Stellar Security Portal IDE. Signing in opens a
+              small window. A browser wallet extension works best in full screen.
+            </Typography>
+            <Button
+              size="small"
+              variant="contained"
+              startIcon={<OpenInNewIcon />}
+              href={environment.ideUrl}
+              target="_blank"
+              rel="noopener"
+              sx={{ flexShrink: 0 }}
+            >
+              Full screen
+            </Button>
+          </Stack>
+          <Box
+            component="iframe"
+            title="Stellar Security Portal IDE"
+            src={environment.ideUrl}
+            sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads allow-modals"
+            allow="clipboard-read; clipboard-write"
+            referrerPolicy="strict-origin-when-cross-origin"
+            sx={{ display: 'block', width: '100%', height: 'calc(100vh - 280px)', minHeight: 600, border: 1, borderColor: 'divider', borderRadius: 1, bgcolor: 'background.paper' }}
+          />
         </Box>
       )}
     </Box>

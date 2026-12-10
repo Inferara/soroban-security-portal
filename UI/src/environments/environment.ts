@@ -4,6 +4,7 @@ interface WindowEnv {
     CLIENT_ID: string;
     GA_ID: string;
     DEVTOOLS_API_URL?: string;
+    IDE_URL?: string;
 }
 
 declare global {
@@ -18,10 +19,17 @@ const devToolsApiUrl = window.env.DEVTOOLS_API_URL && window.env.DEVTOOLS_API_UR
     ? window.env.DEVTOOLS_API_URL
     : 'http://localhost:8787/api/dev-tools';
 
+// The Stellar Security Portal IDE, shown in the Dev Tools page's IDE tab and opened by its
+// Full screen button. The IDE lets only the portal's own pages frame it.
+const ideUrl = window.env.IDE_URL && window.env.IDE_URL.trim() !== ''
+    ? window.env.IDE_URL
+    : 'https://ide.stellarsecurityportal.com';
+
 export const environment = {
     basePath: window.env.BASE_PATH,
     apiUrl: window.env.API_URL,
     clientId: window.env.CLIENT_ID,
     gaId: window.env.GA_ID,
     devToolsApiUrl,
+    ideUrl,
 };
