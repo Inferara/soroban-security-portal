@@ -205,7 +205,7 @@ Useful flags / env vars (all overridable):
 | `DEVTOOLS_MAX_CONCURRENCY` | host parallelism — cap on concurrent disassembly jobs |
 | `DEVTOOLS_CORS_ALLOW_ORIGINS` | `*` (any) — comma-separated allowlist to restrict CORS (the Helm chart sets the portal and the IDE) |
 | `DEVTOOLS_RATE_PER_MINUTE` | `20` — decompile/compile requests per client per minute; `0` = no limit. Over it: `429` with `Retry-After` and kind `rate_limited` |
-| `DEVTOOLS_TRUSTED_PROXIES` | empty — comma-separated addresses/CIDRs of the proxies in front (the portal's nginx); only from them is the client read from `X-Real-Ip` |
+| `DEVTOOLS_TRUSTED_PROXIES` | empty — comma-separated addresses/CIDRs of the proxies in front (the portal's nginx); only from them is the client read from `X-Real-Ip`. A trusted peer that sends no `X-Real-Ip` is a caller inside the cluster (the portal API's MCP tools, which keep a per-user allowance) and is not limited |
 
 Builds are serialized (one at a time, shared skeleton project). A failed
 `stellar contract build` doesn't emit cargo's JSON diagnostics, so the service
