@@ -125,7 +125,8 @@ export const DevTools: FC = () => {
   // shared
   const [mode, setMode] = useState<Mode>(() => initialMode(window.location.search));
   // The IDE's frame stays loaded once opened, so switching tabs doesn't reload the IDE.
-  const [ideOpened, setIdeOpened] = useState(false);
+  // Starts true on the IDE tab, so the frame is in the first paint.
+  const [ideOpened, setIdeOpened] = useState(() => mode === IDE_MODE);
   useEffect(() => {
     if (mode === IDE_MODE) setIdeOpened(true);
   }, [mode]);
