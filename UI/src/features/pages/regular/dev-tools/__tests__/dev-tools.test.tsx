@@ -89,6 +89,21 @@ describe('DevTools tabs', () => {
     await waitFor(() => expect(disassembleAddress).toHaveBeenCalledWith(ADDRESS, 'mainnet', '0.3.0', false, expect.anything()));
   });
 
+  it('a link does not run under another tab if the visitor switched before metadata loaded', async () => {
+    let resolveVersions: (v: unknown) => void = () => {};
+    vi.mocked(getVersions).mockReturnValue(new Promise((r) => (resolveVersions = r)) as never);
+    renderAt(`?address=${ADDRESS}&network=mainnet`);
+    expect(selectedTab()).toHaveTextContent('By Address');
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Compile Rust' }));
+    resolveVersions({ available: ['0.3.0'], current: '0.3.0', compile_enabled: true });
+    await waitFor(() => expect(screen.getByRole('combobox')).toHaveTextContent('v0.3.0'));
+
+    expect(disassembleAddress).not.toHaveBeenCalled();
+    expect(selectedTab()).toHaveTextContent('Compile Rust');
+    expect(new URLSearchParams(window.location.search).get('mode')).toBe('compile');
+  });
+
   it('an unknown mode falls back to the IDE', () => {
     renderAt('?mode=nope');
     expect(selectedTab()).toHaveTextContent('IDE');

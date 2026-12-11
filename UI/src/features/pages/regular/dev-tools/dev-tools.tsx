@@ -149,6 +149,8 @@ export const DevTools: FC = () => {
   const [selectedFixture, setSelectedFixture] = useState('');
 
   const abortRef = useRef<AbortController | null>(null);
+  // Set once the visitor picks a tab, so a link's automatic run (after metadata loads) is skipped.
+  const tabPickedRef = useRef(false);
   const inputEditorRef = useRef<any>(null);
   const monacoRef = useRef<any>(null);
 
@@ -199,7 +201,9 @@ export const DevTools: FC = () => {
       const urlAddress = params.get('address');
       const urlNetwork = (params.get('network') as Network) || 'testnet';
       const urlFixture = params.get('fixture');
-      if (urlAddress) {
+      if (tabPickedRef.current) {
+        // The visitor left the link's tab before metadata loaded: don't run it under another tab.
+      } else if (urlAddress) {
         setAddress(urlAddress);
         setNetwork(urlNetwork === 'mainnet' ? 'mainnet' : 'testnet');
         void doAddress(urlAddress, urlNetwork === 'mainnet' ? 'mainnet' : 'testnet', ver);
@@ -357,6 +361,7 @@ export const DevTools: FC = () => {
   };
 
   const handleModeChange = (next: Mode) => {
+    tabPickedRef.current = true;
     setMode(next);
     resetOutputs();
     // Name the tab in the URL, so a reload stays on it; bare /dev-tools opens the IDE.
