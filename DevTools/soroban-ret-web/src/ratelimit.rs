@@ -16,8 +16,10 @@
 //! always comes through the ingress, which sets the header.
 //!
 //! The map of buckets is bounded: past `MAX_TRACKED` clients, buckets that have filled up again
-//! are dropped, and if that frees nothing (a burst of that many new addresses), the map starts
-//! over. So no request scans a full map twice in a row.
+//! are dropped, and if that frees nothing (a burst of that many new addresses), the
+//! `EVICT_BATCH` clients seen least recently go. A client being held to the limit keeps calling,
+//! so it is among the most recent and keeps its bucket: no number of new addresses resets it.
+//! And no request scans a full map twice in a row.
 
 use axum::extract::{ConnectInfo, Request, State};
 use axum::http::{HeaderMap, HeaderValue, StatusCode};
@@ -30,6 +32,10 @@ use std::time::Instant;
 
 /// Above this many clients, buckets that have filled up again are dropped.
 const MAX_TRACKED: usize = 10_000;
+
+/// How far below `MAX_TRACKED` a full map is brought, so a scan happens at most once per this
+/// many new clients.
+const EVICT_BATCH: usize = MAX_TRACKED / 10;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Cidr {
@@ -90,6 +96,9 @@ pub struct RateLimiter {
     per_minute: u32,
     trusted: Vec<Cidr>,
     buckets: Mutex<HashMap<IpAddr, Bucket>>,
+    /// How many times a full map was scanned; the tests check it stays amortized.
+    #[cfg(test)]
+    scans: std::sync::atomic::AtomicUsize,
 }
 
 impl RateLimiter {
@@ -107,7 +116,13 @@ impl RateLimiter {
                 parsed
             })
             .collect();
-        Self { per_minute, trusted, buckets: Mutex::new(HashMap::new()) }
+        Self {
+            per_minute,
+            trusted,
+            buckets: Mutex::new(HashMap::new()),
+            #[cfg(test)]
+            scans: Default::default(),
+        }
     }
 
     /// The client a request comes from, or `None` for a caller inside the cluster (a trusted
@@ -136,12 +151,18 @@ impl RateLimiter {
         let per_second = capacity / 60.0;
         let mut buckets = self.buckets.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         if buckets.len() >= MAX_TRACKED && !buckets.contains_key(&client) {
+            #[cfg(test)]
+            self.scans.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             buckets.retain(|_, b| b.tokens + now.duration_since(b.at).as_secs_f64() * per_second < capacity);
-            // A burst of new addresses with nothing to drop: start over rather than scan a full
-            // map again for every next one. Those clients get a fresh minute, which is the
-            // limit's worst case anyway against that many addresses.
-            if buckets.len() >= MAX_TRACKED {
-                buckets.clear();
+            // Then, if that left the map near full, the clients seen longest ago go, down to a
+            // batch below the cap, so the next new ones don't scan a full map again (a few
+            // refilled buckets freed would otherwise buy only a few new clients before the next
+            // scan). Never the whole map: that would hand every client, the ones being held to the
+            // limit too, a fresh minute for the price of enough addresses.
+            let keep = MAX_TRACKED - EVICT_BATCH;
+            if buckets.len() > keep {
+                let excess = buckets.len() - keep;
+                evict_least_recent(&mut buckets, excess);
             }
         }
         let bucket = buckets.entry(client).or_insert(Bucket { tokens: capacity, at: now });
@@ -153,6 +174,19 @@ impl RateLimiter {
         } else {
             Err(((1.0 - bucket.tokens) / per_second).ceil().max(1.0) as u64)
         }
+    }
+}
+
+/// Drops the `count` buckets whose clients were seen least recently.
+fn evict_least_recent(buckets: &mut HashMap<IpAddr, Bucket>, count: usize) {
+    let count = count.min(buckets.len());
+    if count == 0 {
+        return;
+    }
+    let mut seen: Vec<(Instant, IpAddr)> = buckets.iter().map(|(client, bucket)| (bucket.at, *client)).collect();
+    seen.select_nth_unstable_by_key(count - 1, |(at, _)| *at);
+    for (_, client) in &seen[..count] {
+        buckets.remove(client);
     }
 }
 
@@ -268,21 +302,84 @@ mod tests {
         assert!(limiter.buckets.lock().unwrap().len() < 10);
     }
 
+    fn v4(n: u32) -> IpAddr {
+        IpAddr::V4(std::net::Ipv4Addr::from(n))
+    }
+
     #[test]
-    fn a_burst_of_new_clients_starts_the_map_over_instead_of_growing_it() {
+    fn a_burst_of_new_clients_drops_the_least_recent_ones_and_no_more() {
         let limiter = RateLimiter::new(2, "");
-        let now = Instant::now();
-        // Every bucket still partly spent, so none can be dropped.
+        let start = Instant::now();
+        // Every bucket still partly spent, so none can be dropped as refilled; each client seen
+        // a moment after the one before.
         for n in 0..MAX_TRACKED as u32 {
-            let _ = limiter.take(IpAddr::V4(std::net::Ipv4Addr::from(0x0A00_0000 + n)), now);
+            let _ = limiter.take(v4(0x0A00_0000 + n), start + Duration::from_micros(u64::from(n)));
         }
-        assert_eq!(limiter.buckets.lock().unwrap().len(), MAX_TRACKED);
+        let now = start + Duration::from_millis(100);
         assert_eq!(limiter.take(ip("203.0.113.7"), now), Ok(()));
-        assert_eq!(limiter.buckets.lock().unwrap().len(), 1);
-        for n in 0..100u32 {
-            let _ = limiter.take(IpAddr::V4(std::net::Ipv4Addr::from(0xC633_6400 + n)), now);
+        let buckets = limiter.buckets.lock().unwrap();
+        assert_eq!(buckets.len(), MAX_TRACKED - EVICT_BATCH + 1);
+        // The oldest batch went, everyone seen after it stayed.
+        assert!((0..EVICT_BATCH as u32).all(|n| !buckets.contains_key(&v4(0x0A00_0000 + n))));
+        assert!((EVICT_BATCH as u32..MAX_TRACKED as u32).all(|n| buckets.contains_key(&v4(0x0A00_0000 + n))));
+    }
+
+    #[test]
+    fn a_few_refilled_buckets_still_leave_room_for_a_batch() {
+        let limiter = RateLimiter::new(2, "");
+        let start = Instant::now();
+        // Ten clients long refilled, the rest still spent.
+        for n in 0..10u32 {
+            let _ = limiter.take(v4(0x0B00_0000 + n), start);
         }
-        assert!(limiter.buckets.lock().unwrap().len() <= MAX_TRACKED);
+        let later = start + Duration::from_secs(120);
+        for n in 0..(MAX_TRACKED - 10) as u32 {
+            let _ = limiter.take(v4(0x0A00_0000 + n), later + Duration::from_micros(u64::from(n)));
+        }
+        let now = later + Duration::from_millis(100);
+        assert_eq!(limiter.take(ip("203.0.113.7"), now), Ok(()));
+        // Not just the ten: a whole batch of room, so the next new clients don't scan again.
+        assert_eq!(limiter.buckets.lock().unwrap().len(), MAX_TRACKED - EVICT_BATCH + 1);
+    }
+
+    #[test]
+    fn a_steady_stream_of_new_clients_scans_once_per_batch() {
+        let limiter = RateLimiter::new(2, "");
+        let start = Instant::now();
+        let step = Duration::from_millis(3);
+        // A full map, one client every 3 ms for 30 s: each bucket refills 30 s after its client
+        // came, so from then on about one bucket has refilled for every new client that arrives.
+        for n in 0..MAX_TRACKED as u32 {
+            let _ = limiter.take(v4(0x0A00_0000 + n), start + step * n);
+        }
+        let stream = 3 * EVICT_BATCH as u32;
+        for m in 0..stream {
+            let _ = limiter.take(v4(0x0C00_0000 + m), start + step * (MAX_TRACKED as u32 + m));
+            assert!(limiter.buckets.lock().unwrap().len() <= MAX_TRACKED);
+        }
+        // Dropping just the one refilled bucket each time would scan for every new client.
+        let scans = limiter.scans.load(std::sync::atomic::Ordering::Relaxed);
+        assert!(scans <= 4, "{scans} scans for {stream} new clients");
+    }
+
+    #[test]
+    fn a_burst_of_new_clients_does_not_reset_one_being_limited() {
+        let limiter = RateLimiter::new(2, "");
+        let start = Instant::now();
+        let busy = ip("203.0.113.7");
+        assert_eq!(limiter.take(busy, start), Ok(()));
+        assert_eq!(limiter.take(busy, start), Ok(()));
+        assert!(limiter.take(busy, start).is_err());
+        // Twice the map's size in new addresses, all inside the same few seconds, while the
+        // limited client keeps trying: it never gets a fresh minute.
+        for n in 0..(2 * MAX_TRACKED) as u32 {
+            let at = start + Duration::from_micros(u64::from(n) * 100);
+            let _ = limiter.take(v4(0x0A00_0000 + n), at);
+            if n % 500 == 0 {
+                assert!(limiter.take(busy, at).is_err(), "reset after {n} new clients");
+            }
+            assert!(limiter.buckets.lock().unwrap().len() <= MAX_TRACKED);
+        }
     }
 
     #[test]
