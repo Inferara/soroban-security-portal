@@ -134,6 +134,16 @@ export const DevTools: FC = () => {
   useEffect(() => {
     if (mode === IDE_MODE) setIdeOpened(true);
   }, [mode]);
+  // A link to a hidden tab (`?mode=compile`) opened the IDE; say so in the address bar too.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const asked = MODES.indexOf(params.get('mode') as (typeof MODES)[number]);
+    if (asked >= 0 && !tabOrder().includes(asked as Mode)) {
+      params.set('mode', MODES[IDE_MODE]);
+      setSearchParams(params, { replace: true });
+    }
+    // Mount only: later tab changes write the URL themselves.
+  }, []);
   const [specOnly, setSpecOnly] = useState(false);
   const [loading, setLoading] = useState(false);
   const [elapsed, setElapsed] = useState(0);
