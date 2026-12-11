@@ -104,6 +104,25 @@ describe('DevTools tabs', () => {
     expect(new URLSearchParams(window.location.search).get('mode')).toBe('compile');
   });
 
+  it('switching tabs cancels a run in flight, so its result does not land on the new tab', async () => {
+    let signal: AbortSignal | undefined;
+    vi.mocked(disassembleAddress).mockImplementation((_a, _n, _v, _s, sig) => {
+      signal = sig;
+      return new Promise((_, reject) =>
+        sig?.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' }))),
+      );
+    });
+    renderAt(`?address=${ADDRESS}&network=mainnet`);
+    await waitFor(() => expect(screen.getByText(/Working…/)).toBeInTheDocument());
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Samples' }));
+
+    expect(signal?.aborted).toBe(true);
+    await waitFor(() => expect(screen.queryByText(/Working…/)).not.toBeInTheDocument());
+    expect(selectedTab()).toHaveTextContent('Samples');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('an unknown mode falls back to the IDE', () => {
     renderAt('?mode=nope');
     expect(selectedTab()).toHaveTextContent('IDE');

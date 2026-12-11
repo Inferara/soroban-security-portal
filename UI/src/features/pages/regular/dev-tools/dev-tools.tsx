@@ -361,6 +361,8 @@ export const DevTools: FC = () => {
   };
 
   const handleModeChange = (next: Mode) => {
+    // A run still in flight belongs to the tab being left; stop it so its result can't land on the next one.
+    cancel();
     tabPickedRef.current = true;
     setMode(next);
     resetOutputs();
