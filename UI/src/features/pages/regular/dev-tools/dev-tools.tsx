@@ -51,6 +51,7 @@ import {
 } from '../../../../api/dev-tools/dev-tools-api';
 import { environment } from '../../../../environments/environment';
 import { DiagnosticsList } from './DiagnosticsList';
+import { SHOW_COMPILE_TAB } from './dev-tools-flags';
 
 const DEFAULT_RUST = `#![no_std]
 use soroban_sdk::{contract, contractimpl, contracttype, Env};
@@ -84,7 +85,9 @@ const EXAMPLE_ADDRESSES: { label: string; address: string; network: Network }[] 
 type Mode = 0 | 1 | 2 | 3 | 4;
 const MODES = ['compile', 'upload', 'address', 'samples', 'ide'] as const;
 const IDE_MODE = 4;
-const TAB_ORDER: Mode[] = [IDE_MODE, 1, 2, 3, 0];
+const COMPILE_MODE = 0;
+// Compile Rust (mode 0) is listed only when SHOW_COMPILE_TAB is on.
+const tabOrder = (): Mode[] => (SHOW_COMPILE_TAB ? [IDE_MODE, 1, 2, 3, COMPILE_MODE] : [IDE_MODE, 1, 2, 3]);
 const TABS: Record<Mode, { label: string; icon: ReactElement }> = {
   0: { label: 'Compile Rust', icon: <BuildIcon /> },
   1: { label: 'Upload WASM', icon: <UploadFileIcon /> },
@@ -100,13 +103,14 @@ const LS = {
   fixture: 'devtools.fixture',
 };
 
-/** The tab a link asks for (an address, a sample, or `?mode=`); with none, the IDE. */
+/** The tab a link asks for (an address, a sample, or `?mode=`); with none, or a hidden tab, the IDE. */
 const initialMode = (search: string): Mode => {
   const params = new URLSearchParams(search);
   if (params.get('address')) return 2;
   if (params.get('fixture')) return 3;
   const idx = MODES.indexOf(params.get('mode') as (typeof MODES)[number]);
-  return idx >= 0 ? (idx as Mode) : IDE_MODE;
+  if (idx < 0 || !tabOrder().includes(idx as Mode)) return IDE_MODE;
+  return idx as Mode;
 };
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -510,8 +514,9 @@ export const DevTools: FC = () => {
             Dev Tools
           </Typography>
           <Typography variant="body1" color="text.secondary" sx={{ mt: 0.5 }}>
-            Write, test, audit and deploy Soroban contracts in the IDE, or compile, disassemble and inspect on-chain
-            bytecode with{' '}
+            {SHOW_COMPILE_TAB
+              ? 'Write, test, audit and deploy Soroban contracts in the IDE, or compile, disassemble and inspect on-chain bytecode with '
+              : 'Write, build, test, audit and deploy Soroban contracts in the IDE, or disassemble and inspect contract bytecode with '}
             <MuiLink href="https://github.com/Inferara/soroban-ret" target="_blank" rel="noopener noreferrer">
               soroban-ret
             </MuiLink>
@@ -552,7 +557,7 @@ export const DevTools: FC = () => {
       {/* Mode selector */}
       <Paper variant="outlined" sx={{ mb: 2 }}>
         <Tabs value={mode} onChange={(_, v) => handleModeChange(v as Mode)} variant="scrollable" scrollButtons="auto" allowScrollButtonsMobile>
-          {TAB_ORDER.map((m) => (
+          {tabOrder().map((m) => (
             <Tab key={m} value={m} icon={TABS[m].icon} iconPosition="start" label={TABS[m].label} sx={{ textTransform: 'none' }} />
           ))}
         </Tabs>
