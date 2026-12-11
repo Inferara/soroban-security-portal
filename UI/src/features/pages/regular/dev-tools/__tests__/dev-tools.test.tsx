@@ -178,6 +178,10 @@ describe('DevTools with the Compile Rust tab hidden (default)', () => {
     expect(selectedTab()).toHaveTextContent('IDE');
     expect(screen.getByTitle('Stellar Security Portal IDE')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /compile/i })).not.toBeInTheDocument();
+    // The address bar follows: the link now names the IDE and keeps its other parameters.
+    const params = new URLSearchParams(window.location.search);
+    expect(params.get('mode')).toBe('ide');
+    expect(params.get('version')).toBe('0.3.0');
   });
 
   it('Copy link from an old ?mode=compile link shares the IDE', async () => {

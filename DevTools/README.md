@@ -11,7 +11,8 @@ Dev Tools adds a Monaco-editor based page to the portal that integrates the
   registered external CLI version; see "Version selection" below);
 - lets users write **Rust**, compile it to **WebAssembly** (via the `stellar` CLI
   when available, else `cargo`), and disassemble the result with `soroban-ret`,
-  showing **Rust**, **WAT** and **WASM** representations;
+  showing **Rust**, **WAT** and **WASM** representations (the Compile Rust tab is
+  hidden in the portal for now; see Screenshots below);
 - disassembles a WASM module by **contract address** from **Testnet** or **Mainnet**;
 - offers a **Samples** tab with built-in contracts that decompile at high fidelity;
 - shows a **contract summary** with click-to-jump functions/types, the **WASM
@@ -21,7 +22,9 @@ Dev Tools adds a Monaco-editor based page to the portal that integrates the
 
 ## Screenshots
 
-Compile Rust and see errors inline, side-by-side with the result:
+Compile Rust and see errors inline, side-by-side with the result. The portal hides this
+tab for now (`SHOW_COMPILE_TAB` in `UI/src/features/pages/regular/dev-tools/dev-tools-flags.ts`);
+the `/compile` endpoint below is unchanged:
 
 ![Compile mode](docs/img/compile.png)
 
