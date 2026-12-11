@@ -2,6 +2,14 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { BrowserRouter } from 'react-router-dom';
 
+// The Compile Rust tab is hidden by a switch; tests turn it on where they need the tab.
+const flags = vi.hoisted(() => ({ showCompileTab: true }));
+vi.mock('../dev-tools-flags', () => ({
+  get SHOW_COMPILE_TAB() {
+    return flags.showCompileTab;
+  },
+}));
+
 vi.mock('@monaco-editor/react', () => ({
   default: () => <div data-testid="monaco-editor" />,
 }));
@@ -42,6 +50,7 @@ const selectedTab = () => screen.getByRole('tab', { selected: true });
 
 describe('DevTools tabs', () => {
   beforeEach(() => {
+    flags.showCompileTab = true;
     vi.clearAllMocks();
     localStorage.clear();
     vi.mocked(getVersions).mockResolvedValue({ available: ['0.3.0'], current: '0.3.0', compile_enabled: true } as never);
@@ -49,7 +58,7 @@ describe('DevTools tabs', () => {
     vi.mocked(disassembleAddress).mockReturnValue(new Promise(() => {}));
   });
 
-  it('lists the IDE first and Compile Rust last', () => {
+  it('with the switch on, lists the IDE first and Compile Rust last', () => {
     renderAt('');
     const labels = screen.getAllByRole('tab').map((t) => t.textContent);
     expect(labels).toEqual(['IDE', 'Upload WASM', 'By Address', 'Samples', 'Compile Rust']);
@@ -142,8 +151,53 @@ describe('DevTools tabs', () => {
     expect(writeText).toHaveBeenCalledWith(expect.stringContaining('mode=compile'));
   });
 
-  it('the intro line leads with the IDE', () => {
+  it('with the switch on, the intro line mentions compiling', () => {
     renderAt('');
     expect(screen.getByText(/^Write, test, audit and deploy Soroban contracts in the IDE, or compile/)).toBeInTheDocument();
+  });
+});
+
+describe('DevTools with the Compile Rust tab hidden (default)', () => {
+  beforeEach(() => {
+    flags.showCompileTab = false;
+    vi.clearAllMocks();
+    localStorage.clear();
+    vi.mocked(getVersions).mockResolvedValue({ available: ['0.3.0'], current: '0.3.0', compile_enabled: false } as never);
+    vi.mocked(getFixtures).mockResolvedValue({ fixtures: [] } as never);
+  });
+
+  it('has no Compile Rust tab', () => {
+    renderAt('');
+    const labels = screen.getAllByRole('tab').map((t) => t.textContent);
+    expect(labels).toEqual(['IDE', 'Upload WASM', 'By Address', 'Samples']);
+    expect(screen.queryByRole('tab', { name: 'Compile Rust' })).not.toBeInTheDocument();
+  });
+
+  it('an old ?mode=compile link opens the IDE', () => {
+    renderAt('?mode=compile&version=0.3.0');
+    expect(selectedTab()).toHaveTextContent('IDE');
+    expect(screen.getByTitle('Stellar Security Portal IDE')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /compile/i })).not.toBeInTheDocument();
+  });
+
+  it('Copy link from an old ?mode=compile link shares the IDE', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.assign(navigator, { clipboard: { writeText } });
+    renderAt('?mode=compile');
+    await waitFor(() => expect(screen.getByRole('combobox')).toHaveTextContent('v0.3.0'));
+    fireEvent.click(screen.getByRole('button', { name: /copy link/i }));
+    expect(writeText).toHaveBeenCalledWith(expect.stringContaining('mode=ide'));
+  });
+
+  it('the other tabs still open from their links', () => {
+    renderAt('?mode=samples');
+    expect(selectedTab()).toHaveTextContent('Samples');
+  });
+
+  it('the intro line does not present compiling Rust as its own tab', () => {
+    renderAt('');
+    const intro = screen.getByText(/^Write, build, test, audit and deploy Soroban contracts in the IDE/);
+    expect(intro).toHaveTextContent(/or disassemble and inspect contract bytecode with soroban-ret/);
+    expect(intro).not.toHaveTextContent(/compile/i);
   });
 });
