@@ -1,4 +1,4 @@
-import { FC, useCallback, useEffect, useRef, useState } from 'react';
+import { FC, ReactElement, useCallback, useEffect, useRef, useState } from 'react';
 import Editor, { OnMount } from '@monaco-editor/react';
 import { Link as RouterLink, useSearchParams } from 'react-router-dom';
 import {
@@ -79,16 +79,34 @@ const EXAMPLE_ADDRESSES: { label: string; address: string; network: Network }[] 
   { label: 'Blend backstop (mainnet)', address: 'CAQQR5SWBXKIGZKPBZDH3KM5GQ5GUTPKB7JAFCINLZBC5WXPJKRG3IM7', network: 'mainnet' },
 ];
 
+// A mode's number is internal; links name it by MODES[mode] (`?mode=ide`), so the
+// tab order on screen (TAB_ORDER) can change without breaking shared links.
 type Mode = 0 | 1 | 2 | 3 | 4;
 const MODES = ['compile', 'upload', 'address', 'samples', 'ide'] as const;
 const IDE_MODE = 4;
+const TAB_ORDER: Mode[] = [IDE_MODE, 1, 2, 3, 0];
+const TABS: Record<Mode, { label: string; icon: ReactElement }> = {
+  0: { label: 'Compile Rust', icon: <BuildIcon /> },
+  1: { label: 'Upload WASM', icon: <UploadFileIcon /> },
+  2: { label: 'By Address', icon: <TravelExploreIcon /> },
+  3: { label: 'Samples', icon: <ScienceIcon /> },
+  4: { label: 'IDE', icon: <CodeIcon /> },
+};
 const LS = {
   source: 'devtools.source',
   version: 'devtools.version',
-  mode: 'devtools.mode',
   address: 'devtools.address',
   network: 'devtools.network',
   fixture: 'devtools.fixture',
+};
+
+/** The tab a link asks for (an address, a sample, or `?mode=`); with none, the IDE. */
+const initialMode = (search: string): Mode => {
+  const params = new URLSearchParams(search);
+  if (params.get('address')) return 2;
+  if (params.get('fixture')) return 3;
+  const idx = MODES.indexOf(params.get('mode') as (typeof MODES)[number]);
+  return idx >= 0 ? (idx as Mode) : IDE_MODE;
 };
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -105,9 +123,10 @@ export const DevTools: FC = () => {
   const [versionsError, setVersionsError] = useState<string | null>(null);
 
   // shared
-  const [mode, setMode] = useState<Mode>(0);
+  const [mode, setMode] = useState<Mode>(() => initialMode(window.location.search));
   // The IDE's frame stays loaded once opened, so switching tabs doesn't reload the IDE.
-  const [ideOpened, setIdeOpened] = useState(false);
+  // Starts true on the IDE tab, so the frame is in the first paint.
+  const [ideOpened, setIdeOpened] = useState(() => mode === IDE_MODE);
   useEffect(() => {
     if (mode === IDE_MODE) setIdeOpened(true);
   }, [mode]);
@@ -130,6 +149,8 @@ export const DevTools: FC = () => {
   const [selectedFixture, setSelectedFixture] = useState('');
 
   const abortRef = useRef<AbortController | null>(null);
+  // Set once the visitor picks a tab, so a link's automatic run (after metadata loads) is skipped.
+  const tabPickedRef = useRef(false);
   const inputEditorRef = useRef<any>(null);
   const monacoRef = useRef<any>(null);
 
@@ -175,26 +196,20 @@ export const DevTools: FC = () => {
       if (lsFix) setSelectedFixture(lsFix);
       else if (f.status === 'fulfilled' && f.value.fixtures.length) setSelectedFixture(f.value.fixtures[0].name);
 
-      // Deep-link: auto-run address / fixture; otherwise just set the mode.
+      // Deep-link: auto-run address / fixture. The tab itself was picked from the URL
+      // on first render (initialMode), so a link never shows the IDE first.
       const urlAddress = params.get('address');
       const urlNetwork = (params.get('network') as Network) || 'testnet';
       const urlFixture = params.get('fixture');
-      const urlMode = params.get('mode');
-      if (urlAddress) {
-        setMode(2);
+      if (tabPickedRef.current) {
+        // The visitor left the link's tab before metadata loaded: don't run it under another tab.
+      } else if (urlAddress) {
         setAddress(urlAddress);
         setNetwork(urlNetwork === 'mainnet' ? 'mainnet' : 'testnet');
         void doAddress(urlAddress, urlNetwork === 'mainnet' ? 'mainnet' : 'testnet', ver);
       } else if (urlFixture) {
-        setMode(3);
         setSelectedFixture(urlFixture);
         void doFixture(urlFixture, ver);
-      } else if (urlMode) {
-        const idx = MODES.indexOf(urlMode as (typeof MODES)[number]);
-        if (idx >= 0) setMode(idx as Mode);
-      } else {
-        const lsMode = Number(localStorage.getItem(LS.mode));
-        if (lsMode >= 0 && lsMode < MODES.length) setMode(lsMode as Mode);
       }
     })();
     return () => {
@@ -209,9 +224,6 @@ export const DevTools: FC = () => {
   useEffect(() => {
     if (selectedVersion) localStorage.setItem(LS.version, selectedVersion);
   }, [selectedVersion]);
-  useEffect(() => {
-    localStorage.setItem(LS.mode, String(mode));
-  }, [mode]);
   useEffect(() => {
     localStorage.setItem(LS.address, address);
   }, [address]);
@@ -349,8 +361,11 @@ export const DevTools: FC = () => {
   };
 
   const handleModeChange = (next: Mode) => {
+    tabPickedRef.current = true;
     setMode(next);
     resetOutputs();
+    // Name the tab in the URL, so a reload stays on it; bare /dev-tools opens the IDE.
+    updateUrl(selectedVersion ? { mode: MODES[next], version: selectedVersion } : { mode: MODES[next] });
   };
 
   const onDrop = (e: React.DragEvent) => {
@@ -493,7 +508,8 @@ export const DevTools: FC = () => {
             Dev Tools
           </Typography>
           <Typography variant="body1" color="text.secondary" sx={{ mt: 0.5 }}>
-            Compile Rust to WebAssembly, disassemble Soroban contracts, and inspect on-chain bytecode with{' '}
+            Write, test, audit and deploy Soroban contracts in the IDE, or compile, disassemble and inspect on-chain
+            bytecode with{' '}
             <MuiLink href="https://github.com/Inferara/soroban-ret" target="_blank" rel="noopener noreferrer">
               soroban-ret
             </MuiLink>
@@ -507,8 +523,8 @@ export const DevTools: FC = () => {
             .
           </Typography>
         </Box>
-        <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
-          <Button size="small" variant="outlined" startIcon={<ShareIcon />} onClick={shareUrl}>
+        <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center', flexShrink: 0 }}>
+          <Button size="small" variant="outlined" startIcon={<ShareIcon />} onClick={shareUrl} sx={{ whiteSpace: 'nowrap' }}>
             Copy link
           </Button>
           <FormControl size="small" sx={{ minWidth: 200 }}>
@@ -534,11 +550,9 @@ export const DevTools: FC = () => {
       {/* Mode selector */}
       <Paper variant="outlined" sx={{ mb: 2 }}>
         <Tabs value={mode} onChange={(_, v) => handleModeChange(v as Mode)} variant="scrollable" scrollButtons="auto" allowScrollButtonsMobile>
-          <Tab icon={<BuildIcon />} iconPosition="start" label="Compile Rust" sx={{ textTransform: 'none' }} />
-          <Tab icon={<UploadFileIcon />} iconPosition="start" label="Upload WASM" sx={{ textTransform: 'none' }} />
-          <Tab icon={<TravelExploreIcon />} iconPosition="start" label="By Address" sx={{ textTransform: 'none' }} />
-          <Tab icon={<ScienceIcon />} iconPosition="start" label="Samples" sx={{ textTransform: 'none' }} />
-          <Tab icon={<CodeIcon />} iconPosition="start" label="IDE" sx={{ textTransform: 'none' }} />
+          {TAB_ORDER.map((m) => (
+            <Tab key={m} value={m} icon={TABS[m].icon} iconPosition="start" label={TABS[m].label} sx={{ textTransform: 'none' }} />
+          ))}
         </Tabs>
       </Paper>
 
