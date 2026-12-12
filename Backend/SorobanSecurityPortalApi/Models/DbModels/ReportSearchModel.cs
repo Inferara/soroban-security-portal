@@ -15,6 +15,7 @@ namespace SorobanSecurityPortalApi.Models.DbModels
         public string? ProtocolName { get; set; } = null;
         public int? AuditorId { get; set; } = null;
         public string? AuditorName { get; set; } = null;
+        public string? WasmHash { get; set; } = null;
         public Vector? Embedding { get; set; } = null;
         // Overrides the configured minimum relevance for this search. The configured value is tuned
         // for text + vector scores together; a text-only search (no embedding available) needs a

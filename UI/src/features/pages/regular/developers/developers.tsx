@@ -16,7 +16,7 @@ import {
 const tools: { name: string; rest: string; description: string }[] = [
   { name: 'search_vulnerabilities', rest: 'GET /vulnerabilities', description: 'Search audit findings by text, severity, fix status, tag, protocol, auditor, company, report or date.' },
   { name: 'get_vulnerability', rest: 'GET /vulnerabilities/{id}', description: 'One finding with its full Markdown write-up.' },
-  { name: 'search_reports', rest: 'GET /reports', description: 'Search audit reports by text, protocol, auditor, company or date.' },
+  { name: 'search_reports', rest: 'GET /reports', description: 'Search audit reports by text, protocol, auditor, company, date or the wasm hash they audited.' },
   { name: 'get_report', rest: 'GET /reports/{id}', description: 'One report with its findings and a per-severity count. The report text is optional.' },
   { name: 'list_protocols', rest: 'GET /protocols', description: 'All protocols, with company and number of reports.' },
   { name: 'list_auditors', rest: 'GET /auditors', description: 'All audit firms, with number of reports.' },
