@@ -16,7 +16,7 @@ export const SamplesGrid: FC<SamplesGridProps> = ({ fixtures, selected, disabled
     <Box
       sx={{
         display: 'grid',
-        gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr', lg: '1fr 1fr 1fr' },
+        gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr', lg: '1fr 1fr 1fr', xl: 'repeat(4, 1fr)' },
         gap: 1.5,
       }}
     >

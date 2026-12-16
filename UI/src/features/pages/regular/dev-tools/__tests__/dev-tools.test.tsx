@@ -87,6 +87,24 @@ describe('DevTools tabs', () => {
     expect(selectedTab()).toHaveTextContent(label);
   });
 
+  it('shows Full screen only on the IDE tab, and keeps the frame when the tab changes', () => {
+    renderAt('');
+    const frame = screen.getByTitle('Stellar Security Portal IDE');
+    const fullScreen = screen.getByRole('link', { name: 'Full screen' });
+    expect(fullScreen).toHaveAttribute('href', 'https://ide.example.test');
+    expect(fullScreen).toHaveAttribute('target', '_blank');
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Samples' }));
+    expect(screen.queryByRole('link', { name: 'Full screen' })).not.toBeInTheDocument();
+    expect(screen.getByTitle('Stellar Security Portal IDE')).toBe(frame);
+  });
+
+  it('the hidden summary of a result is one pixel, so it cannot scroll the page sideways', async () => {
+    vi.mocked(disassembleAddress).mockResolvedValue({ is_soroban: true, engine_version: '0.3.0', engine: 'library', wasm_size: 10, elapsed_ms: 1, source: '', wat: '', wasm_hex: '' } as never);
+    renderAt(`?mode=address&address=${ADDRESS}&network=mainnet`);
+    expect(await screen.findByText(/disassembled with soroban-ret/)).toHaveStyle({ width: '1px', height: '1px' });
+  });
+
   it('a link to a compile tab does not load the IDE frame', () => {
     renderAt('?mode=compile&version=0.3.0');
     expect(screen.queryByTitle('Stellar Security Portal IDE')).not.toBeInTheDocument();
