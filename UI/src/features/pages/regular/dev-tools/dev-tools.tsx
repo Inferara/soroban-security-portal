@@ -450,7 +450,7 @@ export const DevTools: FC = () => {
 
   const compileControls = (
     <Box>
-      <Box sx={{ height: 380, border: 1, borderColor: 'divider', borderRadius: 1.5, overflow: 'hidden' }}>
+      <Box sx={{ height: 'max(380px, calc(100dvh - 520px))', border: 1, borderColor: 'divider', borderRadius: 1.5, overflow: 'hidden' }}>
         <Editor
           height="100%"
           theme={monacoTheme}
@@ -516,10 +516,10 @@ export const DevTools: FC = () => {
   }, []);
 
   return (
-    <Box sx={{ maxWidth: 1280, mx: 'auto' }}>
+    <Box sx={{ width: '100%' }}>
       {/* Header */}
       <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} sx={{ alignItems: { md: 'flex-end' }, justifyContent: 'space-between', mb: 2 }}>
-        <Box>
+        <Box sx={{ maxWidth: 1024 }}>
           <Typography variant="h4" sx={{ fontWeight: 700 }}>
             Dev Tools
           </Typography>
@@ -565,12 +565,35 @@ export const DevTools: FC = () => {
       )}
 
       {/* Mode selector */}
-      <Paper variant="outlined" sx={{ mb: 2 }}>
-        <Tabs value={mode} onChange={(_, v) => handleModeChange(v as Mode)} variant="scrollable" scrollButtons="auto" allowScrollButtonsMobile>
+      <Paper variant="outlined" sx={{ mb: 2, display: 'flex', flexDirection: { xs: 'column', lg: 'row' }, alignItems: { lg: 'center' } }}>
+        <Tabs value={mode} onChange={(_, v) => handleModeChange(v as Mode)} variant="scrollable" scrollButtons="auto" allowScrollButtonsMobile sx={{ flexShrink: 0 }}>
           {tabOrder().map((m) => (
             <Tab key={m} value={m} icon={TABS[m].icon} iconPosition="start" label={TABS[m].label} sx={{ textTransform: 'none' }} />
           ))}
         </Tabs>
+        {/* In the strip and not above the frame: the IDE gets that height. */}
+        {mode === IDE_MODE && (
+          <Stack
+            direction={{ xs: 'column', sm: 'row' }}
+            spacing={{ xs: 1, sm: 2 }}
+            sx={{ flexGrow: 1, minWidth: 0, px: 1.5, py: { xs: 1, lg: 0 }, alignItems: { xs: 'stretch', sm: 'center' }, justifyContent: { sm: 'space-between', lg: 'flex-end' } }}
+          >
+            <Typography variant="body2" color="text.secondary">
+              Signing in opens a small window. A browser wallet extension works best in full screen.
+            </Typography>
+            <Button
+              size="small"
+              variant="contained"
+              startIcon={<OpenInNewIcon />}
+              href={environment.ideUrl}
+              target="_blank"
+              rel="noopener"
+              sx={{ flexShrink: 0 }}
+            >
+              Full screen
+            </Button>
+          </Stack>
+        )}
       </Paper>
 
       {mode === 0 && !compileEnabled && (
@@ -634,6 +657,7 @@ export const DevTools: FC = () => {
               value={address}
               onChange={(e) => setAddress(e.target.value)}
               fullWidth
+              sx={{ maxWidth: 840 }}
               size="small"
               error={address.length > 0 && !addressValid}
               helperText={address.length > 0 && !addressValid ? 'Must be 56 chars starting with C (base32).' : ' '}
@@ -646,7 +670,7 @@ export const DevTools: FC = () => {
               Fetch &amp; Disassemble
             </Button>
           </Stack>
-          <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
+          <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap', maxWidth: 1200 }}>
             <Typography variant="caption" color="text.secondary">
               Examples:
             </Typography>
@@ -672,23 +696,6 @@ export const DevTools: FC = () => {
       {/* Mode: IDE — the Stellar Security Portal IDE in a frame */}
       {ideOpened && (
         <Box sx={{ display: mode === IDE_MODE ? 'block' : 'none' }}>
-          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ mb: 1.5, alignItems: { sm: 'center' }, justifyContent: 'space-between' }}>
-            <Typography variant="body2" color="text.secondary">
-              Write, test, audit and deploy Soroban contracts in the Stellar Security Portal IDE. Signing in opens a
-              small window. A browser wallet extension works best in full screen.
-            </Typography>
-            <Button
-              size="small"
-              variant="contained"
-              startIcon={<OpenInNewIcon />}
-              href={environment.ideUrl}
-              target="_blank"
-              rel="noopener"
-              sx={{ flexShrink: 0 }}
-            >
-              Full screen
-            </Button>
-          </Stack>
           <Box
             component="iframe"
             title="Stellar Security Portal IDE"
@@ -696,7 +703,7 @@ export const DevTools: FC = () => {
             sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads allow-modals"
             allow="clipboard-read; clipboard-write"
             referrerPolicy="strict-origin-when-cross-origin"
-            sx={{ display: 'block', width: '100%', height: 'calc(100vh - 280px)', minHeight: 600, border: 1, borderColor: 'divider', borderRadius: 1, bgcolor: 'background.paper' }}
+            sx={{ display: 'block', width: '100%', height: 'calc(100dvh - 322px)', minHeight: 600, border: 1, borderColor: 'divider', borderRadius: 1, bgcolor: 'background.paper' }}
           />
         </Box>
       )}

@@ -45,7 +45,7 @@ interface OutputPanelProps {
   provenance?: { network: string };
 }
 
-const EDITOR_HEIGHT = 460;
+const EDITOR_HEIGHT = 'max(460px, calc(100dvh - 460px))';
 
 export const OutputPanel: FC<OutputPanelProps> = ({ data, originalSource, provenance }) => {
   const { themeMode } = useTheme();
@@ -156,7 +156,8 @@ export const OutputPanel: FC<OutputPanelProps> = ({ data, originalSource, proven
 
   return (
     <Box sx={{ mt: 2 }} ref={regionRef} tabIndex={-1} role="region" aria-label="Disassembly result">
-      <Box aria-live="polite" sx={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>
+      {/* In px: a plain 1 is 100% here, and the hidden text then scrolls the page sideways. */}
+      <Box aria-live="polite" sx={{ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>
         {data.is_soroban ? 'Soroban contract' : 'Generic WASM'} disassembled with soroban-ret {data.engine_version};{' '}
         {functionCount} functions, {typeCount} types.
       </Box>
@@ -335,26 +336,28 @@ export const OutputPanel: FC<OutputPanelProps> = ({ data, originalSource, proven
             <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1 }}>
               Click a row to jump to its bytes in the hex view.
             </Typography>
-            <Table size="small">
-              <TableHead>
-                <TableRow>
-                  <TableCell>Section</TableCell>
-                  <TableCell align="right">Size (bytes)</TableCell>
-                  <TableCell align="right">Offset</TableCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {sections.map((s, i) => (
-                  <TableRow key={i} hover sx={{ cursor: 'pointer' }} onClick={() => jumpToOffset(s.offset)}>
-                    <TableCell sx={{ fontFamily: 'monospace' }}>{s.name}</TableCell>
-                    <TableCell align="right">{s.size.toLocaleString()}</TableCell>
-                    <TableCell align="right" sx={{ fontFamily: 'monospace' }}>
-                      0x{s.offset.toString(16)}
-                    </TableCell>
+            <Box sx={{ overflowX: 'auto' }}>
+              <Table size="small">
+                <TableHead>
+                  <TableRow>
+                    <TableCell>Section</TableCell>
+                    <TableCell align="right">Size (bytes)</TableCell>
+                    <TableCell align="right">Offset</TableCell>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                </TableHead>
+                <TableBody>
+                  {sections.map((s, i) => (
+                    <TableRow key={i} hover sx={{ cursor: 'pointer' }} onClick={() => jumpToOffset(s.offset)}>
+                      <TableCell sx={{ fontFamily: 'monospace' }}>{s.name}</TableCell>
+                      <TableCell align="right">{s.size.toLocaleString()}</TableCell>
+                      <TableCell align="right" sx={{ fontFamily: 'monospace' }}>
+                        0x{s.offset.toString(16)}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </Box>
           </AccordionDetails>
         </Accordion>
       )}
