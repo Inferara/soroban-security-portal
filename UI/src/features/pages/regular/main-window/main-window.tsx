@@ -26,6 +26,7 @@ import MenuIcon from '@mui/icons-material/Menu';
 import { environment } from '../../../../environments/environment';
 import { Home } from '../home/home';
 import { Reports } from '../reports/reports';
+import { Auditors } from '../auditors/auditors';
 import { Vulnerabilities } from '../vulnerabilities/vulnerabilities';
 import { AddVulnerability } from '../vulnerabilities-add/vulnerabilities-add';
 import { AddReport } from '../reports-add/reports-add';
@@ -115,6 +116,7 @@ export const MainWindow: FC = () => {
   const baseNavigationItems = [
     { label: 'Home', path: '/' },
     { label: 'Reports', path: '/reports' },
+    { label: 'Auditors', path: '/auditors' },
     { label: 'Vulnerabilities', path: '/vulnerabilities' },
     { label: 'Dev Tools', path: '/dev-tools' },
     { label: 'About', path: '/about' },
@@ -427,6 +429,7 @@ export const MainWindow: FC = () => {
           <Routes>
             <Route path={`${environment.basePath}/`} element={<Home />} />
             <Route path={`${environment.basePath}/reports`} element={<Reports />} />
+            <Route path={`${environment.basePath}/auditors`} element={<Auditors />} />
             <Route path={`${environment.basePath}/reports/add`} element={<AddReport />} />
             <Route path={`${environment.basePath}/vulnerabilities`} element={<Vulnerabilities />} />
             <Route path={`${environment.basePath}/vulnerabilities/add`} element={<AddVulnerability />} />
