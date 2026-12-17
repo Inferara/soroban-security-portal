@@ -1,5 +1,6 @@
 import { Box, Typography } from "@mui/material";
 import { FC, MouseEvent, ReactNode } from "react";
+import { Link as RouterLink } from "react-router-dom";
 import ArrowUpwardRoundedIcon from "@mui/icons-material/ArrowUpwardRounded";
 import BugReportRoundedIcon from "@mui/icons-material/BugReportRounded";
 import DescriptionRoundedIcon from "@mui/icons-material/DescriptionRounded";
@@ -18,6 +19,7 @@ interface StatCardProps {
   delta: number;
   label: string;
   accent: string;
+  href?: string;
 }
 
 const StatCard: FC<StatCardProps> = ({ icon, total, delta, label, accent }) => {
@@ -181,6 +183,7 @@ export const StatisticsChanges: FC<StatisticsChangeProps> = () => {
       delta: auditorsStatisticsChange?.new ?? 0,
       label: "Auditors",
       accent: "#22C7C7",
+      href: "/auditors",
     },
   ];
 
@@ -205,9 +208,16 @@ export const StatisticsChanges: FC<StatisticsChangeProps> = () => {
           gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr", md: "repeat(4, 1fr)" },
         }}
       >
-        {items.map((it) => (
-          <StatCard key={it.label} {...it} />
-        ))}
+        {items.map((it) => it.href ? (
+          <Box
+            key={it.label}
+            component={RouterLink}
+            to={it.href}
+            sx={{ display: "block", color: "inherit", textDecoration: "none", borderRadius: 4, "&:focus-visible": { outline: "2px solid", outlineColor: "primary.main" } }}
+          >
+            <StatCard {...it} />
+          </Box>
+        ) : <StatCard key={it.label} {...it} />)}
       </Box>
     </Box>
   );
