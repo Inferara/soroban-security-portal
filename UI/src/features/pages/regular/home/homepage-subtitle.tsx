@@ -34,7 +34,7 @@ export const HomepageSubtitle: FC<HomepageSubtitleProps> = ({
                 <Typography variant={isCompact ? 'h4' : 'h2'} sx={{
                     color: 'text.primary',
                     textTransform: uppercaseTitle ? "uppercase" : "none",
-                    whiteSpace: 'nowrap',
+                    fontSize: isCompact ? undefined : 'clamp(2rem, 3.6vw, 3rem)',
                     textAlign: isCompact ? 'center' : { xs: 'center', sm: 'center', md: isLeft ? 'right' : 'left' },
                 }}>{title}</Typography>
             </Box>
