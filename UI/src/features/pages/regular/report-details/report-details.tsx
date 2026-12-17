@@ -1,4 +1,4 @@
-import { FC, useEffect, useMemo, useState } from 'react';
+import { FC, ReactNode, useEffect, useMemo, useState } from 'react';
 import {
   Box,
   Card,
@@ -6,11 +6,11 @@ import {
   Typography,
   Button,
   CircularProgress,
+  Link,
   Stack,
   List,
   ListItem,
   ListItemText,
-  ListItemAvatar,
   Divider,
   Chip,
   ListItemButton,
@@ -19,6 +19,7 @@ import {
   OpenInNew,
   Business,
   Assessment,
+  InfoOutlined,
   Grading,
   BugReport,
   CheckCircle,
@@ -29,9 +30,8 @@ import {
   Dashboard,
   Forum,
 } from '@mui/icons-material';
-import FullscreenIcon from '@mui/icons-material/Fullscreen';
 import { ViewCountLabel } from '../../../../components/common/ViewCountLabel';
-import { useNavigate } from 'react-router-dom';
+import { Link as RouterLink, useNavigate, useParams } from 'react-router-dom';
 import { useReportDetails } from './hooks/report-details.hook';
 import { showMessage } from '../../../dialog-handler/dialog-handler';
 import ReactGA from 'react-ga4';
@@ -39,6 +39,7 @@ import { SeverityColors } from '../../../../contexts/ThemeContext';
 import {
   getCategoryColor,
   getCategoryLabel,
+  Vulnerability,
   VulnerabilityCategory,
 } from '../../../../api/soroban-security-portal/models/vulnerability';
 import { BookmarkButton } from '../../../../components/BookmarkButton';
@@ -56,6 +57,7 @@ import {
   DetailPageHeader,
   StatisticsCards,
   DetailTabs,
+  EntityListCard,
   useDetailTabs,
   SeverityPieChart,
   transformSeverityBreakdown,
@@ -68,7 +70,39 @@ import { ShareButtons } from '../../../../components/common/ShareButtons';
 import { usePageViewTracking } from '../../../../hooks/usePageViewTracking';
 import { PageViewEntityType } from '../../../../api/soroban-security-portal/models/analytics';
 
+const SEVERITIES = ['critical', 'high', 'medium', 'low', 'note'];
+
+// The worst first, and any we don't know last.
+const severityRank = (severity: string | number | undefined) => {
+  const rank = SEVERITIES.indexOf(String(severity).toLowerCase());
+  return rank < 0 ? SEVERITIES.length : rank;
+};
+
+// Shorter than getCategoryLabel's, which don't fit beside the chart.
+const STATUS_LABELS: Partial<Record<VulnerabilityCategory, string>> = {
+  [VulnerabilityCategory.Valid]: 'Fixed',
+  [VulnerabilityCategory.ValidNotFixed]: 'Not fixed',
+  [VulnerabilityCategory.ValidPartiallyFixed]: 'Partially fixed',
+  [VulnerabilityCategory.Acknowledged]: 'Acknowledged',
+};
+const statusLabel = (category: VulnerabilityCategory) => STATUS_LABELS[category] ?? getCategoryLabel(category);
+
+const NOT_FIXED = [VulnerabilityCategory.ValidNotFixed, VulnerabilityCategory.ValidPartiallyFixed];
+
+/** The most frequent tags, with the number of findings that have each. */
+const commonTags = (vulnerabilities: Vulnerability[]) => {
+  const counts = new Map<string, number>();
+  vulnerabilities.forEach((v) => new Set(v.tags).forEach((tag) => counts.set(tag, (counts.get(tag) ?? 0) + 1)));
+  return [...counts].sort(([a, m], [b, n]) => n - m || a.localeCompare(b)).slice(0, 6);
+};
+
 export const ReportDetails: FC = () => {
+  // Another report starts afresh: its first tab, no filter, its own PDF.
+  const { id } = useParams<{ id: string }>();
+  return <ReportPage key={id} />;
+};
+
+const ReportPage: FC = () => {
   const navigate = useNavigate();
   const { auth } = useAppAuth();
 
@@ -77,6 +111,8 @@ export const ReportDetails: FC = () => {
     protocol,
     auditor,
     company,
+    protocolReports,
+    auditorReports,
     vulnerabilities,
     statistics,
     loading,
@@ -104,21 +140,25 @@ export const ReportDetails: FC = () => {
     }
   }, [reportId]);
 
-  // Calculate fix metrics (memoized)
-  const { fixedValidVulns, notFixedValidVulns, fixRate } = useMemo(() => {
-    const fixed = statistics?.vulnerabilitiesByCategory?.[VulnerabilityCategory.Valid] || 0;
-    const notFixed = Object.entries(statistics?.vulnerabilitiesByCategory || {})
-      .filter((c) => Number(c[0]) !== VulnerabilityCategory.Valid)
-      .reduce((sum, [, count]) => sum + count, 0);
-    const rate = statistics && statistics.totalVulnerabilities > 0
-      ? Math.round((fixed / (fixed + notFixed)) * 100)
-      : 0;
-    return { fixedValidVulns: fixed, notFixedValidVulns: notFixed, fixRate: rate };
+  // Acknowledged findings are neither fixed nor waiting for a fix.
+  const { fixed, notFixed, acknowledged, fixRate } = useMemo(() => {
+    const count = (category: VulnerabilityCategory) => statistics?.vulnerabilitiesByCategory?.[category] ?? 0;
+    const fixed = count(VulnerabilityCategory.Valid);
+    const total = statistics?.totalVulnerabilities ?? 0;
+    return {
+      fixed,
+      notFixed: NOT_FIXED.reduce((sum, category) => sum + count(category), 0),
+      acknowledged: count(VulnerabilityCategory.Acknowledged),
+      fixRate: total > 0 ? Math.round((fixed / total) * 100) : 0,
+    };
   }, [statistics]);
 
   // Prepare chart data (memoized)
   const severityChartData = useMemo(
-    () => transformSeverityBreakdown(statistics?.severityBreakdown),
+    () =>
+      transformSeverityBreakdown(statistics?.severityBreakdown).sort(
+        (a, b) => severityRank(a.id) - severityRank(b.id)
+      ),
     [statistics?.severityBreakdown]
   );
 
@@ -126,26 +166,23 @@ export const ReportDetails: FC = () => {
     () =>
       transformCategoryBreakdown(
         statistics?.vulnerabilitiesByCategory,
-        getCategoryLabel,
+        statusLabel,
         getCategoryColor
       ),
     [statistics?.vulnerabilitiesByCategory]
   );
 
-  // Category & Severity filter state
+  const tags = useMemo(() => commonTags(vulnerabilities), [vulnerabilities]);
+
+  // The list's filter
   const [activeFilter, setActiveFilter] = useState<{
-    type: 'all' | 'fixed' | 'not_fixed' | 'category' | 'severity';
+    type: 'all' | 'fixed' | 'not_fixed' | 'category' | 'severity' | 'tag';
     value?: string | number;
     label?: string;
   }>({ type: 'all' });
 
-  // Reset filter when navigating to a different report
-  useEffect(() => {
-    setActiveFilter({ type: 'all' });
-  }, [reportId]);
-
   const handleToggleFilter = (
-    type: 'fixed' | 'not_fixed' | 'category' | 'severity',
+    type: 'fixed' | 'not_fixed' | 'category' | 'severity' | 'tag',
     value?: string | number,
     label?: string
   ) => {
@@ -169,7 +206,7 @@ export const ReportDetails: FC = () => {
         return vuln.category === VulnerabilityCategory.Valid;
       }
       if (activeFilter.type === 'not_fixed') {
-        return vuln.category !== VulnerabilityCategory.Valid;
+        return NOT_FIXED.includes(vuln.category);
       }
       if (activeFilter.type === 'category') {
         return vuln.category === activeFilter.value;
@@ -177,15 +214,13 @@ export const ReportDetails: FC = () => {
       if (activeFilter.type === 'severity') {
         return vuln.severity?.toLowerCase() === String(activeFilter.value).toLowerCase();
       }
+      if (activeFilter.type === 'tag') {
+        return vuln.tags?.includes(String(activeFilter.value));
+      }
       return true;
     });
 
-    const severityOrder: Record<string, number> = { critical: 4, high: 3, medium: 2, low: 1, note: 0 };
-    return [...list].sort((a, b) => {
-      const aSeverity = severityOrder[a.severity?.toLowerCase()] || 0;
-      const bSeverity = severityOrder[b.severity?.toLowerCase()] || 0;
-      return bSeverity - aSeverity;
-    });
+    return list.sort((a, b) => severityRank(a.severity) - severityRank(b.severity));
   }, [vulnerabilities, activeFilter]);
 
   const handleReportDownload = async (reportName: string, reportId: number) => {
@@ -227,7 +262,7 @@ export const ReportDetails: FC = () => {
     {
       icon: <CheckCircle sx={{ fontSize: 40 }} />,
       iconColor: SeverityColors['low'],
-      value: fixedValidVulns,
+      value: fixed,
       label: 'Fixed',
       onClick: () => handleToggleFilter('fixed', undefined, 'Fixed'),
       selected: activeFilter.type === 'fixed',
@@ -236,12 +271,25 @@ export const ReportDetails: FC = () => {
     {
       icon: <ErrorIcon sx={{ fontSize: 40 }} />,
       iconColor: SeverityColors['critical'],
-      value: notFixedValidVulns,
+      value: notFixed,
       label: 'Not Fixed',
       onClick: () => handleToggleFilter('not_fixed', undefined, 'Not Fixed'),
       selected: activeFilter.type === 'not_fixed',
-      tooltip: 'Click to filter by not fixed vulnerabilities',
+      tooltip: 'Not fixed, or only partially. Click to show them',
     },
+    ...(acknowledged > 0
+      ? [
+          {
+            icon: <InfoOutlined sx={{ fontSize: 40 }} />,
+            iconColor: SeverityColors['note'],
+            value: acknowledged,
+            label: 'Acknowledged',
+            onClick: () => handleToggleFilter('category', VulnerabilityCategory.Acknowledged, 'Acknowledged'),
+            selected: activeFilter.type === 'category' && activeFilter.value === VulnerabilityCategory.Acknowledged,
+            tooltip: 'Known, and left as is by design. Click to show them',
+          },
+        ]
+      : []),
     {
       icon: <Grading sx={{ fontSize: 40 }} />,
       iconColor: SeverityColors['note'],
@@ -264,6 +312,7 @@ export const ReportDetails: FC = () => {
       error={error}
       entity={report}
       entityName="Report"
+      fallbackPath="/reports"
     >
       {report && (
         <>
@@ -339,7 +388,7 @@ export const ReportDetails: FC = () => {
               {/* Statistics and Charts */}
               <Box sx={{ flex: 1 }}>
                 {/* Overview Statistics */}
-                <StatisticsCards cards={statsCards} />
+                <StatisticsCards cards={statsCards} columns={{ xs: 2, md: statsCards.length }} />
 
                 {/* Charts */}
                 <Box
@@ -353,6 +402,7 @@ export const ReportDetails: FC = () => {
                   {/* Severity Breakdown Chart */}
                   <SeverityPieChart
                     data={severityChartData}
+                    height={200}
                     title="Vulnerabilities by Severity"
                     emptyMessage="No vulnerability data available"
                     onItemClick={(item) =>
@@ -363,6 +413,7 @@ export const ReportDetails: FC = () => {
                   {/* Fix Status Chart */}
                   <SeverityPieChart
                     data={vulnCategoryData}
+                    height={200}
                     title="Fix Status"
                     emptyMessage="No vulnerability data available"
                     onItemClick={(item) =>
@@ -405,88 +456,53 @@ export const ReportDetails: FC = () => {
                       )}
                     </Box>
 
+                    {(severityChartData.length > 1 || tags.length > 1) && (
+                      <Stack spacing={1} sx={{ mb: 2 }}>
+                        <FilterChips
+                          name="Severity"
+                          chips={severityChartData.map(({ id, label, value }) => ({ id: String(id), label, count: value }))}
+                          isOn={(severity) => activeFilter.type === 'severity' && activeFilter.value === severity}
+                          onClick={({ id, label }) => handleToggleFilter('severity', id, `${label} Severity`)}
+                        />
+                        <FilterChips
+                          name="Common issues"
+                          chips={tags.map(([tag, count]) => ({ id: tag, label: tag, count }))}
+                          isOn={(tag) => activeFilter.type === 'tag' && activeFilter.value === tag}
+                          onClick={({ id }) => handleToggleFilter('tag', id, id)}
+                        />
+                      </Stack>
+                    )}
+
                     {filteredVulnerabilities.length > 0 ? (
-                      <List sx={{ maxHeight: 400, overflow: 'auto' }}>
+                      <List>
                         {filteredVulnerabilities.map((vulnerability, index) => (
-                          <Box key={vulnerability.id}>
-                            <ListItem disablePadding>
+                          <Box key={vulnerability.id} component="li">
+                            <ListItem component="div" disablePadding>
                               <ListItemButton
-                                sx={{ px: 1, borderRadius: 1 }}
-                                onClick={() => navigate(`/vulnerability/${vulnerability.id}`)}
+                                component={RouterLink}
+                                to={`/vulnerability/${vulnerability.id}`}
+                                sx={{ px: 1, borderRadius: 1, color: 'text.primary' }}
                               >
-                                <ListItemAvatar>
-                                  <Box>
-                                    {vulnerability.category === VulnerabilityCategory.Valid ? (
-                                      <img
-                                        loading="lazy"
-                                        src="/static/images/vulnerability_categories/valid-fixed.png"
-                                        alt="Valid"
-                                        width={40}
-                                        height={40}
-                                        title="Valid (Fixed)"
-                                      />
-                                    ) : vulnerability.category === VulnerabilityCategory.ValidNotFixed ? (
-                                      <img
-                                        loading="lazy"
-                                        src="/static/images/vulnerability_categories/valid-not-fixed.png"
-                                        alt="Valid Not Fixed"
-                                        width={40}
-                                        height={40}
-                                        title="Valid (Not Fixed)"
-                                      />
-                                    ) : vulnerability.category === VulnerabilityCategory.ValidPartiallyFixed ? (
-                                      <img
-                                        loading="lazy"
-                                        src="/static/images/vulnerability_categories/valid-partially-fixed.png"
-                                        alt="Valid Partially Fixed"
-                                        width={40}
-                                        height={40}
-                                        title="Valid (Partially Fixed)"
-                                      />
-                                    ) : vulnerability.category === VulnerabilityCategory.Acknowledged ? (
-                                      <img
-                                        loading="lazy"
-                                        src="/static/images/vulnerability_categories/valid-fixed.png"
-                                        alt="Acknowledged"
-                                        width={40}
-                                        height={40}
-                                        title="Acknowledged (by design)"
-                                      />
-                                    ) : (
-                                      <BugReport />
-                                    )}
-                                  </Box>
-                                </ListItemAvatar>
                                 <ListItemText
+                                  disableTypography
                                   primary={
-                                    <Box
-                                      sx={{
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        gap: 1,
-                                        flexWrap: 'wrap',
-                                      }}
-                                    >
-                                      <Typography
-                                        variant="subtitle2"
-                                        sx={{ fontWeight: 600, wordBreak: 'break-word' }}
-                                      >
+                                    <>
+                                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap', mb: 0.5 }}>
+                                        <Chip
+                                          label={vulnerability.severity}
+                                          size="small"
+                                          variant="outlined"
+                                          sx={{ borderColor: getSeverityColor(vulnerability.severity), fontWeight: 600 }}
+                                        />
+                                        <Typography variant="body2">{statusLabel(vulnerability.category)}</Typography>
+                                      </Box>
+                                      <Typography variant="subtitle1" sx={{ fontWeight: 600, wordBreak: 'break-word' }}>
                                         {vulnerability.title}
                                       </Typography>
-                                      <Chip
-                                        label={vulnerability.severity}
-                                        size="small"
-                                        sx={{
-                                          backgroundColor: getSeverityColor(vulnerability.severity),
-                                          color: '#fff',
-                                          fontWeight: 600,
-                                        }}
-                                      />
-                                    </Box>
+                                    </>
                                   }
                                   secondary={
                                     <Typography
-                                      component="span"
                                       variant="body2"
                                       color="text.secondary"
                                       sx={{
@@ -495,13 +511,10 @@ export const ReportDetails: FC = () => {
                                         WebkitLineClamp: 2,
                                         WebkitBoxOrient: 'vertical',
                                         overflow: 'hidden',
-                                        textOverflow: 'ellipsis',
+                                        overflowWrap: 'anywhere',
                                       }}
                                     >
-                                      {vulnerability.description?.replace(/[#*`]/g, '').substring(0, 150)}
-                                      {vulnerability.description && vulnerability.description.length > 150
-                                        ? '...'
-                                        : ''}
+                                      {vulnerability.description?.replace(/[#*`]/g, '').substring(0, 300)}
                                     </Typography>
                                   }
                                 />
@@ -529,201 +542,55 @@ export const ReportDetails: FC = () => {
                 </Card>
               </Box>
 
-              {/* Sidebar - Report Info */}
-              <Box sx={{ flex: { lg: 0.4 } }}>
-                {/* Report Information */}
-                <Card sx={{ mb: 3 }}>
-                  <CardContent>
-                    <Typography variant="h6" sx={{ mb: 2, fontWeight: 600 }}>
-                      <Assessment sx={{ mr: 1, verticalAlign: 'middle' }} />
-                      Report Information
-                    </Typography>
-
-                    <Stack spacing={2}>
-                      <Box>
-                        <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>
-                          Report Name
-                        </Typography>
-                        <Typography variant="body2" color="text.secondary">
-                          {report.name}
-                        </Typography>
-                      </Box>
-
-                      <Box>
-                        <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>
-                          Publication Date
-                        </Typography>
-                        <Typography variant="body2" color="text.secondary">
-                          {formatDateLong(report.date)}
-                        </Typography>
-                      </Box>
-                    </Stack>
-                  </CardContent>
-                </Card>
-
-                {/* Auditor Information */}
-                {auditor && (
-                  <Card sx={{ mb: 3 }}>
-                    <CardContent>
-                      <Typography variant="h6" sx={{ mb: 2, fontWeight: 600 }}>
-                        <Person sx={{ mr: 1, verticalAlign: 'middle' }} />
-                        Auditor
-                      </Typography>
-
-                      <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
-                        <EntityAvatar
-                          entityType="auditor"
-                          entityId={auditor.id}
-                          size="medium"
-                          fallbackText={auditor.name}
-                          sx={{ mr: 2 }}
-                        />
-                        <Box sx={{ flexGrow: 1 }}>
-                          <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
-                            {auditor.name}
-                          </Typography>
-                          <Typography variant="body2" color="text.secondary">
-                            Security Auditor
-                          </Typography>
-                        </Box>
-                      </Box>
-
-                      {auditor.description && (
-                        <Typography
-                          variant="body2"
-                          color="text.secondary"
-                          sx={{
-                            mb: 2,
-                            whiteSpace: 'pre-wrap',
-                            lineHeight: 1.6,
-                            display: '-webkit-box',
-                            WebkitLineClamp: 3,
-                            WebkitBoxOrient: 'vertical',
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis',
-                          }}
-                        >
-                          {auditor.description}
-                        </Typography>
-                      )}
-
-                      <Stack spacing={1}>
-                        <Button
-                          variant="contained"
-                          size="small"
-                          startIcon={<FullscreenIcon />}
-                          onClick={() => navigate(`/auditor/${auditor.id}`)}
-                          fullWidth
-                        >
-                          View Auditor Profile
-                        </Button>
-
-                        {auditor.url && (
-                          <Button
-                            variant="contained"
-                            size="small"
-                            startIcon={<OpenInNew />}
-                            href={auditor.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            fullWidth
-                          >
-                            Visit Auditor Website
-                          </Button>
-                        )}
-                      </Stack>
-                    </CardContent>
-                  </Card>
-                )}
-
-                {/* Protocol Information */}
+              {/* Sidebar */}
+              <Box sx={{ flex: { lg: 0.4 }, minWidth: 0 }}>
                 {protocol && (
-                  <Card>
-                    <CardContent>
-                      <Typography variant="h6" sx={{ mb: 2, fontWeight: 600 }}>
-                        <Business sx={{ mr: 1, verticalAlign: 'middle' }} />
-                        Protocol
-                      </Typography>
-
-                      <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
-                        <EntityAvatar
-                          entityType="protocol"
-                          entityId={protocol.id}
-                          size="medium"
-                          fallbackText={protocol.name}
-                          sx={{ mr: 2 }}
-                        />
-                        <Box sx={{ flexGrow: 1 }}>
-                          <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
-                            {protocol.name}
-                          </Typography>
-                          {company && (
-                            <Typography variant="body2" color="text.secondary">
-                              by{' '}
-                              <Typography
-                                component="span"
-                                variant="body2"
-                                sx={{
-                                  color: 'primary.main',
-                                  cursor: 'pointer',
-                                  textDecoration: 'underline',
-                                  '&:hover': { color: 'primary.dark' },
-                                }}
-                                onClick={() => navigate(`/company/${company.id}`)}
-                              >
-                                {company.name}
-                              </Typography>
-                            </Typography>
-                          )}
-                        </Box>
-                      </Box>
-
-                      {protocol.description && (
-                        <Typography
-                          variant="body2"
-                          color="text.secondary"
-                          sx={{
-                            mb: 2,
-                            whiteSpace: 'pre-wrap',
-                            lineHeight: 1.6,
-                            display: '-webkit-box',
-                            WebkitLineClamp: 3,
-                            WebkitBoxOrient: 'vertical',
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis',
-                          }}
-                        >
-                          {protocol.description}
-                        </Typography>
-                      )}
-
-                      <Stack spacing={1}>
-                        <Button
-                          variant="contained"
-                          size="small"
-                          startIcon={<FullscreenIcon />}
-                          onClick={() => navigate(`/protocol/${protocol.id}`)}
-                          fullWidth
-                        >
-                          View Protocol Details
-                        </Button>
-
-                        {protocol.url && (
-                          <Button
-                            variant="contained"
-                            size="small"
-                            startIcon={<OpenInNew />}
-                            href={protocol.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            fullWidth
-                          >
-                            Visit Protocol Website
-                          </Button>
-                        )}
-                      </Stack>
-                    </CardContent>
-                  </Card>
+                  <RelatedCard
+                    icon={<Business sx={{ mr: 1, verticalAlign: 'middle' }} />}
+                    title="Protocol"
+                    entityType="protocol"
+                    entity={protocol}
+                    note={
+                      company && (
+                        <>
+                          by{' '}
+                          <Link component={RouterLink} to={`/company/${company.id}`} color="inherit">
+                            {company.name}
+                          </Link>
+                        </>
+                      )
+                    }
+                  />
+                )}
+                {protocol && protocolReports.length > 0 && (
+                  <EntityListCard
+                    title={`More audits of ${protocol.name}`}
+                    headerIcon={<Assessment sx={{ mr: 1, verticalAlign: 'middle' }} />}
+                    items={protocolReports}
+                    entityType="report"
+                    navigationPattern="/report/{id}"
+                    maxItems={5}
+                    renderSecondary={(r) => `${r.auditorName} · ${formatDateLong(r.date)}`}
+                  />
+                )}
+                {auditor && (
+                  <RelatedCard
+                    icon={<Person sx={{ mr: 1, verticalAlign: 'middle' }} />}
+                    title="Auditor"
+                    entityType="auditor"
+                    entity={auditor}
+                  />
+                )}
+                {auditor && auditorReports.length > 0 && (
+                  <EntityListCard
+                    title={`More audits by ${auditor.name}`}
+                    headerIcon={<Assessment sx={{ mr: 1, verticalAlign: 'middle' }} />}
+                    items={auditorReports}
+                    entityType="report"
+                    navigationPattern="/report/{id}"
+                    maxItems={5}
+                    renderSecondary={(r) => `${r.protocolName} · ${formatDateLong(r.date)}`}
+                  />
                 )}
               </Box>
             </Box>
@@ -854,3 +721,106 @@ export const ReportDetails: FC = () => {
     </DetailPageLayout>
   );
 };
+
+interface FilterChip {
+  id: string;
+  label: string;
+  count: number;
+}
+
+interface FilterChipsProps {
+  name: string;
+  chips: FilterChip[];
+  isOn: (id: string) => boolean;
+  onClick: (chip: FilterChip) => void;
+}
+
+const FilterChips: FC<FilterChipsProps> = ({ name, chips, isOn, onClick }) =>
+  chips.length > 1 && (
+    <Box role="group" aria-label={name} sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1 }}>
+      <Typography variant="body2" color="text.secondary">
+        {name}:
+      </Typography>
+      {chips.map((chip) => (
+        <Chip
+          key={chip.id}
+          label={`${chip.label} (${chip.count})`}
+          size="small"
+          variant={isOn(chip.id) ? 'filled' : 'outlined'}
+          color={isOn(chip.id) ? 'primary' : 'default'}
+          aria-pressed={isOn(chip.id)}
+          onClick={() => onClick(chip)}
+        />
+      ))}
+    </Box>
+  );
+
+interface RelatedCardProps {
+  icon: ReactNode;
+  title: string;
+  entityType: 'auditor' | 'protocol';
+  entity: { id: number; name: string; description?: string; url?: string };
+  note?: ReactNode;
+}
+
+/** The protocol or auditor of the report, with a link to its page. */
+const RelatedCard: FC<RelatedCardProps> = ({ icon, title, entityType, entity, note }) => (
+  <Card sx={{ mb: 3 }}>
+    <CardContent>
+      <Typography variant="h6" sx={{ mb: 2, fontWeight: 600 }}>
+        {icon}
+        {title}
+      </Typography>
+      <Box sx={{ display: 'flex', alignItems: 'center' }}>
+        <EntityAvatar
+          entityType={entityType}
+          entityId={entity.id}
+          size="medium"
+          fallbackText={entity.name}
+          sx={{ mr: 2 }}
+        />
+        <Box sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+          <Link component={RouterLink} to={`/${entityType}/${entity.id}`} variant="subtitle1" color="inherit" sx={{ fontWeight: 600 }}>
+            {entity.name}
+          </Link>
+          {note && (
+            <Typography variant="body2" color="text.secondary">
+              {note}
+            </Typography>
+          )}
+        </Box>
+      </Box>
+      {entity.description && (
+        <Typography
+          variant="body2"
+          color="text.secondary"
+          sx={{
+            mt: 2,
+            whiteSpace: 'pre-wrap',
+            lineHeight: 1.6,
+            display: '-webkit-box',
+            WebkitLineClamp: 3,
+            WebkitBoxOrient: 'vertical',
+            overflow: 'hidden',
+          }}
+        >
+          {entity.description}
+        </Typography>
+      )}
+      {entity.url && (
+        <Button
+          variant="outlined"
+          color="inherit"
+          size="small"
+          startIcon={<OpenInNew />}
+          href={entity.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          sx={{ mt: 2 }}
+        >
+          Website
+        </Button>
+      )}
+    </CardContent>
+  </Card>
+);

@@ -7,13 +7,20 @@ import {
   getProtocolByIdCall,
   getAuditorByIdCall,
   getCompanyByIdCall,
-  getAllVulnerabilitiesCall
+  getAllVulnerabilitiesCall,
+  getReportsCall
 } from '../../../../../api/soroban-security-portal/soroban-security-portal-api';
-import { Report } from '../../../../../api/soroban-security-portal/models/report';
+import { ApiError } from '../../../../../api/rest-api';
+import { Report, ReportSearch } from '../../../../../api/soroban-security-portal/models/report';
 import { ProtocolItem } from '../../../../../api/soroban-security-portal/models/protocol';
 import { AuditorItem } from '../../../../../api/soroban-security-portal/models/auditor';
 import { CompanyItem } from '../../../../../api/soroban-security-portal/models/company';
 import { Vulnerability, VulnerabilitySearch } from '../../../../../api/soroban-security-portal/models/vulnerability';
+import { isValidSeverity } from '../../../../../utils/color-utils';
+
+// The database has both "High" and "high".
+const severityName = (severity: string) =>
+  severity && isValidSeverity(severity) ? severity[0].toUpperCase() + severity.slice(1).toLowerCase() : severity;
 
 interface ReportStatistics {
   totalVulnerabilities: number;
@@ -30,6 +37,8 @@ export const useReportDetails = () => {
   const [protocol, setProtocol] = useState<ProtocolItem | null>(null);
   const [auditor, setAuditor] = useState<AuditorItem | null>(null);
   const [company, setCompany] = useState<CompanyItem | null>(null);
+  const [protocolReports, setProtocolReports] = useState<Report[]>([]);
+  const [auditorReports, setAuditorReports] = useState<Report[]>([]);
   const [vulnerabilities, setVulnerabilities] = useState<Vulnerability[]>([]);
   const [statistics, setStatistics] = useState<ReportStatistics | null>(null);
   const [loading, setLoading] = useState(true);
@@ -115,7 +124,7 @@ export const useReportDetails = () => {
       setError(null);
 
       if (!reportId) {
-        setError('Invalid report ID');
+        setError('Report not found');
         return;
       }
 
@@ -152,9 +161,10 @@ export const useReportDetails = () => {
 
       // Fetch vulnerabilities for this report
       const query: VulnerabilitySearch = {
-        reports: [reportData.name]
+        reportIds: [reportData.id]
       };
-      const vulnerabilitiesData = await getAllVulnerabilitiesCall(query);
+      const vulnerabilitiesData = (await getAllVulnerabilitiesCall(query))
+        .map(vuln => ({ ...vuln, severity: severityName(vuln.severity) }));
       setVulnerabilities(vulnerabilitiesData);
 
       // Calculate statistics
@@ -163,23 +173,42 @@ export const useReportDetails = () => {
 
     } catch (err) {
       console.error('Error fetching report details:', err);
-      setError('Failed to load report details');
+      setError(err instanceof ApiError && err.status === 404 ? 'Report not found' : 'Failed to load report details');
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    if (reportId) {
-      void fetchReportDetails();
-    }
+    void fetchReportDetails();
   }, [reportId]);
+
+  // Other audits of the same protocol, then others by the same auditor, the newest first.
+  useEffect(() => {
+    if (!report) return;
+    const others = async (search: ReportSearch) => {
+      const reports = await getReportsCall({ ...search, sortBy: 'date', sortDirection: 'desc' });
+      return reports.filter(r => r.id !== report.id);
+    };
+    const load = async () => {
+      const [byProtocol, byAuditor] = await Promise.all([
+        report.protocolId ? others({ protocolId: report.protocolId }) : [],
+        report.auditorId ? others({ auditorId: report.auditorId }) : [],
+      ]);
+      setProtocolReports(byProtocol);
+      setAuditorReports(byAuditor.filter(r => !byProtocol.some(p => p.id === r.id)));
+    };
+    // The page is complete without them, and the API client has shown the error.
+    load().catch(() => undefined);
+  }, [report]);
 
   return {
     report,
     protocol,
     auditor,
     company,
+    protocolReports,
+    auditorReports,
     vulnerabilities,
     statistics,
     loading,
