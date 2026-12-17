@@ -100,6 +100,7 @@ namespace SorobanSecurityPortalApi.Services.PublicApi
             Append(sb, "protocol", q.Protocol);
             Append(sb, "auditor", q.Auditor);
             Append(sb, "company", q.Company);
+            Append(sb, "wasm", q.Wasm);
             Append(sb, "from", q.From?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
             Append(sb, "to", q.To?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
             Append(sb, "page", q.Page?.ToString(CultureInfo.InvariantCulture));

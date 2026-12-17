@@ -504,6 +504,29 @@ namespace SorobanSecurityPortalApi.Tests.PublicApi
         }
 
         [Fact]
+        public async Task Reports_Can_Be_Found_By_The_Wasm_Hash_They_Audited()
+        {
+            var hash = new string('A', 64);
+            _reports.Setup(r => r.Search(It.IsAny<ReportSearchModel?>()))
+                .ReturnsAsync(new List<ReportModel> { new() { Id = 1, Name = "Audit", WasmHashes = { hash.ToLowerInvariant() } } });
+
+            var page = await Build().SearchReports(new PublicReportQuery { Wasm = $" {hash} " });
+
+            page.Items.Single().WasmHashes.Should().Equal(hash.ToLowerInvariant());
+        }
+
+        [Fact]
+        public async Task The_Wasm_Hash_Filter_Is_Lower_Cased_And_A_Malformed_One_Is_Refused()
+        {
+            var service = Build();
+            await service.SearchReports(new PublicReportQuery { Wasm = new string('A', 64) });
+            _reportSearch!.WasmHash.Should().Be(new string('a', 64));
+
+            await service.Invoking(s => s.SearchReports(new PublicReportQuery { Wasm = "abc" })).Should().ThrowAsync<PublicApiValidationException>();
+            await service.Invoking(s => s.SearchReports(new PublicReportQuery { Wasm = new string('z', 64) })).Should().ThrowAsync<PublicApiValidationException>();
+        }
+
+        [Fact]
         public async Task Report_Filter_That_Matches_Several_Entities_Asks_For_A_Precise_One()
         {
             var act = () => Build().SearchReports(new PublicReportQuery { Protocol = "ble" });

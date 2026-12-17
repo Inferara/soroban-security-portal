@@ -138,6 +138,7 @@ namespace SorobanSecurityPortalApi.Services.PublicApi
                 ProtocolId = await ResolveSingleId("protocol", query.Protocol, async () => (await Protocols()).Select(p => (p.Id, p.Name))),
                 AuditorId = await ResolveSingleId("auditor", query.Auditor, async () => (await Auditors()).Select(a => (a.Id, a.Name))),
                 CompanyId = await ResolveSingleId("company", query.Company, async () => (await Companies()).Select(c => (c.Id, c.Name))),
+                WasmHash = NormalizeWasmHash(query.Wasm),
                 // Without query text the newest report comes first; with text the processor ranks by relevance.
                 SortBy = text == null ? "date" : null,
                 SortDirection = "desc",
@@ -189,6 +190,7 @@ namespace SorobanSecurityPortalApi.Services.PublicApi
                 Auditor = summary.Auditor,
                 Url = summary.Url,
                 DownloadUrl = summary.DownloadUrl,
+                WasmHashes = summary.WasmHashes,
                 FindingsTotal = total,
                 FindingsBySeverity = await _publicProcessor.CountReportFindingsBySeverity(id),
                 Findings = findings.Select(ToSummary).ToList(),
@@ -458,6 +460,15 @@ namespace SorobanSecurityPortalApi.Services.PublicApi
             }
         }
 
+        private static string? NormalizeWasmHash(string? hash)
+        {
+            if (string.IsNullOrWhiteSpace(hash)) return null;
+            hash = hash.Trim().ToLowerInvariant();
+            if (hash.Length != 64 || !hash.All(Uri.IsHexDigit))
+                throw new PublicApiValidationException("'wasm' must be a 64 character hex SHA-256 hash.");
+            return hash;
+        }
+
         private PublicReportSummary ToReportSummary(ReportModel r) => new()
         {
             Id = r.Id,
@@ -468,6 +479,7 @@ namespace SorobanSecurityPortalApi.Services.PublicApi
             Auditor = r.Auditor == null ? null : new PublicRef { Id = r.Auditor.Id, Name = r.Auditor.Name },
             Url = $"{SiteBase}/report/{r.Id}",
             DownloadUrl = $"{_config.AppUrl}/reports/{r.Id}/download",
+            WasmHashes = r.WasmHashes,
         };
     }
 

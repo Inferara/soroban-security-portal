@@ -104,6 +104,11 @@ namespace SorobanSecurityPortalApi.Controllers
             return File(content.Bytes, "image/webp");
         }
 
+        private const string WasmHashError = "wasmHashes must be 64 character hex SHA-256 hashes.";
+
+        private static bool IsWasmHash(string hash) =>
+            hash.Trim().Length == 64 && hash.Trim().All(Uri.IsHexDigit);
+
         [RoleAuthorize(Role.Admin, Role.Moderator, Role.Contributor)]
         [HttpPost("add")]
         [RequestSizeLimit(60_000_000)]
@@ -124,6 +129,8 @@ namespace SorobanSecurityPortalApi.Controllers
 
             if (addReportViewModel == null)
                 return BadRequest("Parsed report is null.");
+            if (!addReportViewModel.WasmHashes.All(IsWasmHash))
+                return BadRequest(WasmHashError);
             var userLoginId = await _userContextAccessor.GetLoginIdAsync();
 
             var parsedReport = new ReportViewModel
@@ -134,6 +141,7 @@ namespace SorobanSecurityPortalApi.Controllers
                 Status = ReportModelStatus.New,
                 ProtocolId = addReportViewModel.ProtocolId,
                 AuditorId = addReportViewModel.AuditorId,
+                WasmHashes = addReportViewModel.WasmHashes,
                 CreatedBy = userLoginId,
             };
             if (file != null && file.Length > 0)
@@ -287,6 +295,8 @@ namespace SorobanSecurityPortalApi.Controllers
         [HttpPut("{reportId}")]
         public async Task<IActionResult> Update(int reportId, [FromBody] ReportViewModel report)
         {
+            if (!report.WasmHashes.All(IsWasmHash))
+                return BadRequest(WasmHashError);
             var result = await _reportService.Update(report);
             return Ok(result);
         }

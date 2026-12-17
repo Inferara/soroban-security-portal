@@ -99,6 +99,7 @@ namespace SorobanSecurityPortalApi.Mcp
             [Description("Protocol name or id (see list_protocols).")] string? protocol = null,
             [Description("Auditor name or id (see list_auditors).")] string? auditor = null,
             [Description("Company name or id (see list_companies).")] string? company = null,
+            [Description("SHA-256 of a contract wasm (64 hex). Only reports that audited exactly that code.")] string? wasm = null,
             [Description("Only reports dated on or after this date (YYYY-MM-DD).")] DateTime? from = null,
             [Description("Only reports dated on or before this date (YYYY-MM-DD).")] DateTime? to = null,
             [Description("Page number, starting at 1.")] int? page = null,
@@ -106,7 +107,7 @@ namespace SorobanSecurityPortalApi.Mcp
         {
             var request = new PublicReportQuery
             {
-                Query = query, Protocol = protocol, Auditor = auditor, Company = company,
+                Query = query, Protocol = protocol, Auditor = auditor, Company = company, Wasm = wasm,
                 From = from, To = to, Page = page, PageSize = pageSize,
             };
             return ToResult(await _runner.Run(ApiUsageSource.Mcp, PublicApiOperations.SearchReports,
