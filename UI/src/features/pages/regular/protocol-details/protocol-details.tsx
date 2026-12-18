@@ -45,7 +45,7 @@ import {
   transformSeverityBreakdown,
   transformCategoryBreakdown,
 } from '../../../../components/details';
-import { formatDateLong } from '../../../../utils';
+import { formatDateLong, pluralize } from '../../../../utils';
 import { usePageViewTracking } from '../../../../hooks/usePageViewTracking';
 import { PageViewEntityType } from '../../../../api/soroban-security-portal/models/analytics';
 
@@ -381,7 +381,7 @@ export const ProtocolDetails: FC = () => {
                               </ListItemAvatar>
                               <ListItemText
                                 primary={auditor.name}
-                                secondary={`${reports.filter(r => r.auditorName === auditor.name).length} reports`}
+                                secondary={pluralize(reports.filter(r => r.auditorName === auditor.name).length, 'report')}
                               />
                             </ListItem>
                             {index < uniqueAuditors.length - 1 && <Divider />}
