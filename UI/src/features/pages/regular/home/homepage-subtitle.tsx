@@ -35,6 +35,9 @@ export const HomepageSubtitle: FC<HomepageSubtitleProps> = ({
                     color: 'text.primary',
                     textTransform: uppercaseTitle ? "uppercase" : "none",
                     fontSize: isCompact ? undefined : 'clamp(2rem, 3.6vw, 3rem)',
+                    // A long user name has no spaces to wrap at; let it break instead of spilling past the edge.
+                    overflowWrap: 'anywhere',
+                    minWidth: 0,
                     textAlign: isCompact ? 'center' : { xs: 'center', sm: 'center', md: isLeft ? 'right' : 'left' },
                 }}>{title}</Typography>
             </Box>
