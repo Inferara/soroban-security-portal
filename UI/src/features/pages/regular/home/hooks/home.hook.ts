@@ -3,6 +3,7 @@ import { useAuth } from 'react-oidc-context';
 import { getVulnerabilitiesStatistics, getVulnerabilitiesStatisticsChanges, getReportStatisticsChanges, getProtocolStatisticsChanges, getAuditorStatisticsChanges } from '../../../../../api/soroban-security-portal/soroban-security-portal-api';
 import { VulnerabilityStatistics, StatisticsChanges, getCategoryIdByLabel, VulnerabilityCategories } from '../../../../../api/soroban-security-portal/models/vulnerability';
 import { SeverityColors } from '../../../../../contexts/ThemeContext';
+import { getTagChartData } from './tag-chart-data';
 
 export interface VulnerabilityStatisticsBySeverity {
   critical: number;
@@ -102,21 +103,7 @@ export const useVulnerabilityStatistics = () => {
   };
 
   const generateTagPieChartData = (vulns: VulnerabilityStatistics): PieChartData[] => {
-    const tagCounts = new Map<string, number>();
-
-    Object.entries(vulns.byTag).forEach(([tag, count]) => {
-      tagCounts.set(tag, count);
-    });
-
-    const total = vulns.total || 1;
-    const colors = ['#1976d2', '#42a5f5', '#90caf9', '#bbdefb', '#e3f2fd', '#2196f3', '#21cbf3', '#64b5f6'];
-
-    return Array.from(tagCounts.entries()).map(([tag, count], index) => ({
-      id: tag,
-      value: count,
-      label: `${Math.round((count / total) * 100)}% ${tag}`,
-      color: colors[index % colors.length]
-    }));
+    return getTagChartData(vulns);
   };
 
   const generateCategoryPieChartData = (vulns: VulnerabilityStatistics): PieChartData[] => {

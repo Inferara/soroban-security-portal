@@ -106,6 +106,19 @@ export const CategoryColors = {
   fallback: '#757575',
 } as const;
 
+export const TagChartColors = [
+  '#E53935',
+  '#1E88E5',
+  '#43A047',
+  '#8E24AA',
+  '#FB8C00',
+  '#00ACC1',
+  '#D81B60',
+  '#6D4C41',
+] as const;
+
+export const TagChartOtherColor = '#757575';
+
 // ============================================
 // LAYOUT DIMENSIONS
 // ============================================
