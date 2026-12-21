@@ -12,8 +12,6 @@ export const OTHER_TAGS_ID = 'other-tags';
 
 const MAX_TOP_TAGS = TagChartColors.length;
 
-const countLabel = (count: number) => `${count} ${count === 1 ? 'finding' : 'findings'}`;
-
 const hashTag = (tag: string) =>
   Array.from(tag.toLowerCase()).reduce((hash, char) => (hash * 31 + char.charCodeAt(0)) >>> 0, 0);
 
@@ -47,7 +45,7 @@ export const getTagChartData = (statistics: VulnerabilityStatistics): TagChartDa
   const topTags = topEntries.map(([tag, count]) => ({
     id: tag,
     value: count,
-    label: `${countLabel(count)} tagged ${tag}`,
+    label: `${tag} (${count})`,
     color: colorByTag.get(tag)!,
   }));
 

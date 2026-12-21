@@ -27,9 +27,9 @@ describe('getTagChartData', () => {
     const data = getTagChartData(statistics({ reentrancy: 7, 'access-control': 3, 'arithmetic-overflow': 2 }));
 
     expect(data.map(item => item.label)).toEqual([
-      '7 findings tagged reentrancy',
-      '3 findings tagged access-control',
-      '2 findings tagged arithmetic-overflow',
+      'reentrancy (7)',
+      'access-control (3)',
+      'arithmetic-overflow (2)',
     ]);
     expect(data.every(item => !item.label.includes('%'))).toBe(true);
   });
