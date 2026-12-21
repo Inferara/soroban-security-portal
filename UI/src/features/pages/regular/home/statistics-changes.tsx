@@ -1,5 +1,6 @@
 import { Box, Typography } from "@mui/material";
 import { FC, MouseEvent, ReactNode } from "react";
+import { useNavigate } from "react-router-dom";
 import ArrowUpwardRoundedIcon from "@mui/icons-material/ArrowUpwardRounded";
 import BugReportRoundedIcon from "@mui/icons-material/BugReportRounded";
 import DescriptionRoundedIcon from "@mui/icons-material/DescriptionRounded";
@@ -18,9 +19,10 @@ interface StatCardProps {
   delta: number;
   label: string;
   accent: string;
+  onClick?: () => void;
 }
 
-const StatCard: FC<StatCardProps> = ({ icon, total, delta, label, accent }) => {
+const StatCard: FC<StatCardProps> = ({ icon, total, delta, label, accent, onClick }) => {
   const { tokens } = useTheme();
   const reduced = useReducedMotion();
 
@@ -34,7 +36,12 @@ const StatCard: FC<StatCardProps> = ({ icon, total, delta, label, accent }) => {
   return (
     <Box
       onMouseMove={handleMove}
+      onClick={onClick}
+      role={onClick ? 'link' : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      onKeyDown={onClick ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(); } } : undefined}
       sx={{
+        cursor: onClick ? 'pointer' : 'default',
         position: "relative",
         overflow: "hidden",
         p: { xs: 3, md: 3.5 },
@@ -152,6 +159,7 @@ export const StatisticsChanges: FC<StatisticsChangeProps> = () => {
     auditorsStatisticsChange,
   } = useVulnerabilityStatistics();
   const { tokens } = useTheme();
+  const navigate = useNavigate();
 
   const items: StatCardProps[] = [
     {
@@ -174,6 +182,7 @@ export const StatisticsChanges: FC<StatisticsChangeProps> = () => {
       delta: protocolsStatisticsChange?.new ?? 0,
       label: "Protocols",
       accent: "#7C4DFF",
+      onClick: () => navigate('/protocols'),
     },
     {
       icon: <VerifiedUserRoundedIcon />,
