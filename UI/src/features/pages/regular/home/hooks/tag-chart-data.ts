@@ -8,6 +8,8 @@ export interface TagChartDatum {
   color: string;
 }
 
+export const OTHER_TAGS_ID = 'other-tags';
+
 const MAX_TOP_TAGS = TagChartColors.length;
 
 const countLabel = (count: number) => `${count} ${count === 1 ? 'finding' : 'findings'}`;
@@ -58,7 +60,7 @@ export const getTagChartData = (statistics: VulnerabilityStatistics): TagChartDa
   return [
     ...topTags,
     {
-      id: 'other-tags',
+      id: OTHER_TAGS_ID,
       value: otherCount,
       // Counts overlap: one finding can carry several of these tags, so this is tag uses, not findings.
       label: `Other tags (${otherCount} ${otherCount === 1 ? 'tag use' : 'tag uses'})`,
