@@ -44,6 +44,24 @@ describe('getTagChartData', () => {
     }
   });
 
+  it('keeps colors when two tags with the same hash slot swap ranks', () => {
+    // 'oracle' and 'upgradeable' hash to the same starting color.
+    const first = getTagChartData(statistics({ upgradeable: 9, oracle: 8 }));
+    const second = getTagChartData(statistics({ oracle: 9, upgradeable: 8 }));
+    const colorOf = (tag: string, data: typeof first) => data.find(item => item.id === tag)!.color;
+
+    expect(colorOf('oracle', second)).toBe(colorOf('oracle', first));
+    expect(colorOf('upgradeable', second)).toBe(colorOf('upgradeable', first));
+    expect(colorOf('oracle', first)).not.toBe(colorOf('upgradeable', first));
+  });
+
+  it('labels the Other slice as tag uses, since its counts overlap', () => {
+    const byTag = Object.fromEntries(Array.from({ length: 10 }, (_, index) => [`tag-${index}`, 30 - index]));
+    const other = getTagChartData(statistics(byTag)).find(item => item.id === 'other-tags')!;
+
+    expect(other.label).toBe('Other tags (43 tag uses)');
+  });
+
   it('leaves out tags with no findings', () => {
     const data = getTagChartData(statistics({ reentrancy: 4, oracle: 0 }));
 

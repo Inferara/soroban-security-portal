@@ -33,11 +33,20 @@ export const getTagChartData = (statistics: VulnerabilityStatistics): TagChartDa
     return TagChartColors[start];
   };
 
-  const topTags = entries.slice(0, MAX_TOP_TAGS).map(([tag, count]) => ({
+  const topEntries = entries.slice(0, MAX_TOP_TAGS);
+
+  // Hand out colors in tag-name order, not rank order, so a tag keeps its color when ranks change.
+  const colorByTag = new Map<string, string>();
+  topEntries
+    .map(([tag]) => tag)
+    .sort((tagA, tagB) => tagA.localeCompare(tagB))
+    .forEach(tag => colorByTag.set(tag, colorFor(tag)));
+
+  const topTags = topEntries.map(([tag, count]) => ({
     id: tag,
     value: count,
     label: `${countLabel(count)} tagged ${tag}`,
-    color: colorFor(tag),
+    color: colorByTag.get(tag)!,
   }));
 
   if (entries.length <= MAX_TOP_TAGS) {
@@ -51,7 +60,8 @@ export const getTagChartData = (statistics: VulnerabilityStatistics): TagChartDa
     {
       id: 'other-tags',
       value: otherCount,
-      label: `Other (${countLabel(otherCount)})`,
+      // Counts overlap: one finding can carry several of these tags, so this is tag uses, not findings.
+      label: `Other tags (${otherCount} ${otherCount === 1 ? 'tag use' : 'tag uses'})`,
       color: TagChartOtherColor,
     },
   ];
