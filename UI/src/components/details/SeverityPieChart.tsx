@@ -81,6 +81,9 @@ export function SeverityPieChart({
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
 
+  // On a phone the legend goes under the pie: beside it, the longer labels are cut off.
+  const legendBelow = useMediaQuery(theme.breakpoints.down('sm'));
+
   const chartWidth = isMobile ? 280 : 350;
 
   const hasData = data.length > 0 && data.some(d => d.value > 0);
@@ -92,7 +95,7 @@ export function SeverityPieChart({
         {title}
       </Typography>
       {hasData ? (
-        <Box sx={{ height, display: 'flex', justifyContent: 'center' }}>
+        <Box sx={{ minHeight: height, display: 'flex', justifyContent: 'center' }}>
           <PieChart
             series={[
               {
@@ -102,6 +105,11 @@ export function SeverityPieChart({
             ]}
             width={chartWidth}
             height={height}
+            slotProps={
+              legendBelow
+                ? { legend: { direction: 'horizontal', position: { vertical: 'bottom', horizontal: 'center' } } }
+                : undefined
+            }
             onItemClick={
               onItemClick
                 ? (_event, itemIdentifier) => {
