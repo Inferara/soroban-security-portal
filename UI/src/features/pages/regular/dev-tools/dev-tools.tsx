@@ -1,4 +1,4 @@
-import { FC, useCallback, useEffect, useRef, useState } from 'react';
+import { FC, ReactElement, useCallback, useEffect, useRef, useState } from 'react';
 import Editor, { OnMount } from '@monaco-editor/react';
 import { Link as RouterLink, useSearchParams } from 'react-router-dom';
 import {
@@ -30,6 +30,8 @@ import ScienceIcon from '@mui/icons-material/Science';
 import PlayArrowIcon from '@mui/icons-material/PlayArrow';
 import StopCircleIcon from '@mui/icons-material/StopCircle';
 import ShareIcon from '@mui/icons-material/Share';
+import CodeIcon from '@mui/icons-material/Code';
+import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import { useTheme } from '../../../../contexts/ThemeContext';
 import { OutputPanel } from './OutputPanel';
 import { SplitPane } from './SplitPane';
@@ -47,7 +49,9 @@ import {
   getVersions,
   isLikelyContractAddress,
 } from '../../../../api/dev-tools/dev-tools-api';
+import { environment } from '../../../../environments/environment';
 import { DiagnosticsList } from './DiagnosticsList';
+import { SHOW_COMPILE_TAB } from './dev-tools-flags';
 
 const DEFAULT_RUST = `#![no_std]
 use soroban_sdk::{contract, contractimpl, contracttype, Env};
@@ -76,15 +80,37 @@ const EXAMPLE_ADDRESSES: { label: string; address: string; network: Network }[] 
   { label: 'Blend backstop (mainnet)', address: 'CAQQR5SWBXKIGZKPBZDH3KM5GQ5GUTPKB7JAFCINLZBC5WXPJKRG3IM7', network: 'mainnet' },
 ];
 
-type Mode = 0 | 1 | 2 | 3;
-const MODES = ['compile', 'upload', 'address', 'samples'] as const;
+// A mode's number is internal; links name it by MODES[mode] (`?mode=ide`), so the
+// tab order on screen (TAB_ORDER) can change without breaking shared links.
+type Mode = 0 | 1 | 2 | 3 | 4;
+const MODES = ['compile', 'upload', 'address', 'samples', 'ide'] as const;
+const IDE_MODE = 4;
+const COMPILE_MODE = 0;
+// Compile Rust (mode 0) is listed only when SHOW_COMPILE_TAB is on.
+const tabOrder = (): Mode[] => (SHOW_COMPILE_TAB ? [IDE_MODE, 1, 2, 3, COMPILE_MODE] : [IDE_MODE, 1, 2, 3]);
+const TABS: Record<Mode, { label: string; icon: ReactElement }> = {
+  0: { label: 'Compile Rust', icon: <BuildIcon /> },
+  1: { label: 'Upload WASM', icon: <UploadFileIcon /> },
+  2: { label: 'By Address', icon: <TravelExploreIcon /> },
+  3: { label: 'Samples', icon: <ScienceIcon /> },
+  4: { label: 'IDE', icon: <CodeIcon /> },
+};
 const LS = {
   source: 'devtools.source',
   version: 'devtools.version',
-  mode: 'devtools.mode',
   address: 'devtools.address',
   network: 'devtools.network',
   fixture: 'devtools.fixture',
+};
+
+/** The tab a link asks for (an address, a sample, or `?mode=`); with none, or a hidden tab, the IDE. */
+const initialMode = (search: string): Mode => {
+  const params = new URLSearchParams(search);
+  if (params.get('address')) return 2;
+  if (params.get('fixture')) return 3;
+  const idx = MODES.indexOf(params.get('mode') as (typeof MODES)[number]);
+  if (idx < 0 || !tabOrder().includes(idx as Mode)) return IDE_MODE;
+  return idx as Mode;
 };
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -101,7 +127,23 @@ export const DevTools: FC = () => {
   const [versionsError, setVersionsError] = useState<string | null>(null);
 
   // shared
-  const [mode, setMode] = useState<Mode>(0);
+  const [mode, setMode] = useState<Mode>(() => initialMode(window.location.search));
+  // The IDE's frame stays loaded once opened, so switching tabs doesn't reload the IDE.
+  // Starts true on the IDE tab, so the frame is in the first paint.
+  const [ideOpened, setIdeOpened] = useState(() => mode === IDE_MODE);
+  useEffect(() => {
+    if (mode === IDE_MODE) setIdeOpened(true);
+  }, [mode]);
+  // A link to a hidden tab (`?mode=compile`) opened the IDE; say so in the address bar too.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const asked = MODES.indexOf(params.get('mode') as (typeof MODES)[number]);
+    if (asked >= 0 && !tabOrder().includes(asked as Mode)) {
+      params.set('mode', MODES[IDE_MODE]);
+      setSearchParams(params, { replace: true });
+    }
+    // Mount only: later tab changes write the URL themselves.
+  }, []);
   const [specOnly, setSpecOnly] = useState(false);
   const [loading, setLoading] = useState(false);
   const [elapsed, setElapsed] = useState(0);
@@ -121,6 +163,8 @@ export const DevTools: FC = () => {
   const [selectedFixture, setSelectedFixture] = useState('');
 
   const abortRef = useRef<AbortController | null>(null);
+  // Set once the visitor picks a tab, so a link's automatic run (after metadata loads) is skipped.
+  const tabPickedRef = useRef(false);
   const inputEditorRef = useRef<any>(null);
   const monacoRef = useRef<any>(null);
 
@@ -166,26 +210,20 @@ export const DevTools: FC = () => {
       if (lsFix) setSelectedFixture(lsFix);
       else if (f.status === 'fulfilled' && f.value.fixtures.length) setSelectedFixture(f.value.fixtures[0].name);
 
-      // Deep-link: auto-run address / fixture; otherwise just set the mode.
+      // Deep-link: auto-run address / fixture. The tab itself was picked from the URL
+      // on first render (initialMode), so a link never shows the IDE first.
       const urlAddress = params.get('address');
       const urlNetwork = (params.get('network') as Network) || 'testnet';
       const urlFixture = params.get('fixture');
-      const urlMode = params.get('mode');
-      if (urlAddress) {
-        setMode(2);
+      if (tabPickedRef.current) {
+        // The visitor left the link's tab before metadata loaded: don't run it under another tab.
+      } else if (urlAddress) {
         setAddress(urlAddress);
         setNetwork(urlNetwork === 'mainnet' ? 'mainnet' : 'testnet');
         void doAddress(urlAddress, urlNetwork === 'mainnet' ? 'mainnet' : 'testnet', ver);
       } else if (urlFixture) {
-        setMode(3);
         setSelectedFixture(urlFixture);
         void doFixture(urlFixture, ver);
-      } else if (urlMode) {
-        const idx = MODES.indexOf(urlMode as (typeof MODES)[number]);
-        if (idx >= 0) setMode(idx as Mode);
-      } else {
-        const lsMode = Number(localStorage.getItem(LS.mode));
-        if (lsMode >= 0 && lsMode <= 3) setMode(lsMode as Mode);
       }
     })();
     return () => {
@@ -200,9 +238,6 @@ export const DevTools: FC = () => {
   useEffect(() => {
     if (selectedVersion) localStorage.setItem(LS.version, selectedVersion);
   }, [selectedVersion]);
-  useEffect(() => {
-    localStorage.setItem(LS.mode, String(mode));
-  }, [mode]);
   useEffect(() => {
     localStorage.setItem(LS.address, address);
   }, [address]);
@@ -340,8 +375,13 @@ export const DevTools: FC = () => {
   };
 
   const handleModeChange = (next: Mode) => {
+    // A run still in flight belongs to the tab being left; stop it so its result can't land on the next one.
+    cancel();
+    tabPickedRef.current = true;
     setMode(next);
     resetOutputs();
+    // Name the tab in the URL, so a reload stays on it; bare /dev-tools opens the IDE.
+    updateUrl(selectedVersion ? { mode: MODES[next], version: selectedVersion } : { mode: MODES[next] });
   };
 
   const onDrop = (e: React.DragEvent) => {
@@ -410,7 +450,7 @@ export const DevTools: FC = () => {
 
   const compileControls = (
     <Box>
-      <Box sx={{ height: 380, border: 1, borderColor: 'divider', borderRadius: 1.5, overflow: 'hidden' }}>
+      <Box sx={{ height: 'max(380px, calc(100dvh - 520px))', border: 1, borderColor: 'divider', borderRadius: 1.5, overflow: 'hidden' }}>
         <Editor
           height="100%"
           theme={monacoTheme}
@@ -476,15 +516,17 @@ export const DevTools: FC = () => {
   }, []);
 
   return (
-    <Box sx={{ maxWidth: 1280, mx: 'auto' }}>
+    <Box sx={{ width: '100%' }}>
       {/* Header */}
       <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} sx={{ alignItems: { md: 'flex-end' }, justifyContent: 'space-between', mb: 2 }}>
-        <Box>
+        <Box sx={{ maxWidth: 1024 }}>
           <Typography variant="h4" sx={{ fontWeight: 700 }}>
             Dev Tools
           </Typography>
           <Typography variant="body1" color="text.secondary" sx={{ mt: 0.5 }}>
-            Compile Rust to WebAssembly, disassemble Soroban contracts, and inspect on-chain bytecode with{' '}
+            {SHOW_COMPILE_TAB
+              ? 'Write, test, audit and deploy Soroban contracts in the IDE, or compile, disassemble and inspect on-chain bytecode with '
+              : 'Write, build, test, audit and deploy Soroban contracts in the IDE, or disassemble and inspect contract bytecode with '}
             <MuiLink href="https://github.com/Inferara/soroban-ret" target="_blank" rel="noopener noreferrer">
               soroban-ret
             </MuiLink>
@@ -498,8 +540,8 @@ export const DevTools: FC = () => {
             .
           </Typography>
         </Box>
-        <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
-          <Button size="small" variant="outlined" startIcon={<ShareIcon />} onClick={shareUrl}>
+        <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center', flexShrink: 0 }}>
+          <Button size="small" variant="outlined" startIcon={<ShareIcon />} onClick={shareUrl} sx={{ whiteSpace: 'nowrap' }}>
             Copy link
           </Button>
           <FormControl size="small" sx={{ minWidth: 200 }}>
@@ -523,13 +565,35 @@ export const DevTools: FC = () => {
       )}
 
       {/* Mode selector */}
-      <Paper variant="outlined" sx={{ mb: 2 }}>
-        <Tabs value={mode} onChange={(_, v) => handleModeChange(v as Mode)} variant="scrollable" scrollButtons="auto" allowScrollButtonsMobile>
-          <Tab icon={<BuildIcon />} iconPosition="start" label="Compile Rust" sx={{ textTransform: 'none' }} />
-          <Tab icon={<UploadFileIcon />} iconPosition="start" label="Upload WASM" sx={{ textTransform: 'none' }} />
-          <Tab icon={<TravelExploreIcon />} iconPosition="start" label="By Address" sx={{ textTransform: 'none' }} />
-          <Tab icon={<ScienceIcon />} iconPosition="start" label="Samples" sx={{ textTransform: 'none' }} />
+      <Paper variant="outlined" sx={{ mb: 2, display: 'flex', flexDirection: { xs: 'column', lg: 'row' }, alignItems: { lg: 'center' } }}>
+        <Tabs value={mode} onChange={(_, v) => handleModeChange(v as Mode)} variant="scrollable" scrollButtons="auto" allowScrollButtonsMobile sx={{ flexShrink: 0 }}>
+          {tabOrder().map((m) => (
+            <Tab key={m} value={m} icon={TABS[m].icon} iconPosition="start" label={TABS[m].label} sx={{ textTransform: 'none' }} />
+          ))}
         </Tabs>
+        {/* In the strip and not above the frame: the IDE gets that height. */}
+        {mode === IDE_MODE && (
+          <Stack
+            direction={{ xs: 'column', sm: 'row' }}
+            spacing={{ xs: 1, sm: 2 }}
+            sx={{ flexGrow: 1, minWidth: 0, px: 1.5, py: { xs: 1, lg: 0 }, alignItems: { xs: 'stretch', sm: 'center' }, justifyContent: { sm: 'space-between', lg: 'flex-end' } }}
+          >
+            <Typography variant="body2" color="text.secondary">
+              Signing in opens a small window. A browser wallet extension works best in full screen.
+            </Typography>
+            <Button
+              size="small"
+              variant="contained"
+              startIcon={<OpenInNewIcon />}
+              href={environment.ideUrl}
+              target="_blank"
+              rel="noopener"
+              sx={{ flexShrink: 0 }}
+            >
+              Full screen
+            </Button>
+          </Stack>
+        )}
       </Paper>
 
       {mode === 0 && !compileEnabled && (
@@ -593,6 +657,7 @@ export const DevTools: FC = () => {
               value={address}
               onChange={(e) => setAddress(e.target.value)}
               fullWidth
+              sx={{ maxWidth: 840 }}
               size="small"
               error={address.length > 0 && !addressValid}
               helperText={address.length > 0 && !addressValid ? 'Must be 56 chars starting with C (base32).' : ' '}
@@ -605,7 +670,7 @@ export const DevTools: FC = () => {
               Fetch &amp; Disassemble
             </Button>
           </Stack>
-          <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
+          <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap', maxWidth: 1200 }}>
             <Typography variant="caption" color="text.secondary">
               Examples:
             </Typography>
@@ -625,6 +690,21 @@ export const DevTools: FC = () => {
           <FormControlLabel sx={{ mb: 1 }} control={<Checkbox checked={specOnly} onChange={(e) => setSpecOnly(e.target.checked)} />} label="Spec only" />
           <SamplesGrid fixtures={fixtures} selected={selectedFixture} disabled={loading} onPick={(name) => { setSelectedFixture(name); void doFixture(name, selectedVersion); }} />
           {statusBlock}
+        </Box>
+      )}
+
+      {/* Mode: IDE — the Stellar Security Portal IDE in a frame */}
+      {ideOpened && (
+        <Box sx={{ display: mode === IDE_MODE ? 'block' : 'none' }}>
+          <Box
+            component="iframe"
+            title="Stellar Security Portal IDE"
+            src={environment.ideUrl}
+            sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads allow-modals"
+            allow="clipboard-read; clipboard-write"
+            referrerPolicy="strict-origin-when-cross-origin"
+            sx={{ display: 'block', width: '100%', height: 'calc(100dvh - 322px)', minHeight: 600, border: 1, borderColor: 'divider', borderRadius: 1, bgcolor: 'background.paper' }}
+          />
         </Box>
       )}
     </Box>

@@ -45,6 +45,12 @@ spec:
               value: "{{ .Values.global.devtools.noCompile }}"
             - name: DEVTOOLS_ENGINES_DIR
               value: "/engines"
+            - name: DEVTOOLS_CORS_ALLOW_ORIGINS
+              value: "{{ .Values.global.devtools.corsAllowOrigins }}"
+            - name: DEVTOOLS_RATE_PER_MINUTE
+              value: "{{ .Values.global.devtools.ratePerMinute }}"
+            - name: DEVTOOLS_TRUSTED_PROXIES
+              value: "{{ .Values.global.devtools.trustedProxies }}"
             - name: RUST_LOG
               value: "info"
           readinessProbe:
