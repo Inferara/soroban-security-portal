@@ -14,7 +14,7 @@ import {
   Grid,
 } from '@mui/material';
 import { useAuth } from 'react-oidc-context';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useEditReport } from './hooks';
 import { Report } from '../../../../../api/soroban-security-portal/models/report';
 import ReportIcon from '@mui/icons-material/Report';
@@ -29,7 +29,14 @@ import { CompanyItem } from '../../../../../api/soroban-security-portal/models/c
 import { isAdminOrModerator } from '../../../../authentication/authPermissions';
 import { clearEditDraft, loadEditDraft, saveEditDraft } from '../../edit-draft';
 
+// The key starts a fresh form when the URL moves to another report. Without it, the page keeps the
+// report it loaded first, and the other one's draft would be shown and saved into it.
 export const EditReport: FC = () => {
+  const [searchParams] = useSearchParams();
+  return <EditReportForm key={searchParams.get('reportId')} />;
+};
+
+const EditReportForm: FC = () => {
   const [name, setName] = useState('');
   const [company, setCompany] = useState<CompanyItem | null>(null);
   const [protocol, setProtocol] = useState<ProtocolItem | null>(null);

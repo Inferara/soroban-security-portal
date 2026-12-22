@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
-import { MemoryRouter } from 'react-router-dom';
+import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router-dom';
 import { EditReport } from '../reports/edit-item/edit-report';
 import { EditVulnerability } from '../vulnerabilities/edit-item/edit-vulnerability';
 import currentPageReducer from '../admin-main-window/current-page-slice';
@@ -110,6 +110,28 @@ describe.each(forms)('edit $name form', ({ page, url, field, submit, updateCall,
 
     await waitFor(() => expect(updateCall()).toHaveBeenCalledTimes(1));
     expect(updateCall().mock.calls[0][0]).toMatchObject({ id: 2, [titleKey]: 'Second' });
+  });
+
+  // The browser's history menu can go from one item's form straight to another's.
+  it('switches to the other item when only the id in the URL changes', async () => {
+    const router = createMemoryRouter([{ path: '*', element: page }], { initialEntries: [url(1)] });
+    render(
+      <Provider store={configureStore({ reducer: { currentPage: currentPageReducer } })}>
+        <RouterProvider router={router} />
+      </Provider>
+    );
+    const shows = (value: string) => waitFor(() => expect(screen.getByLabelText(field)).toHaveValue(value));
+    await shows('First');
+    type('Half-finished');
+
+    await act(() => router.navigate(url(2)));
+    await shows('Second');
+    click(submit);
+    await waitFor(() => expect(updateCall()).toHaveBeenCalledTimes(1));
+    expect(updateCall().mock.calls[0][0]).toMatchObject({ id: 2, [titleKey]: 'Second' });
+
+    await act(() => router.navigate(url(1)));
+    await shows('Half-finished');
   });
 
   it('forgets the edit on Cancel', async () => {
