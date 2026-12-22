@@ -401,6 +401,7 @@ const ReportPage: FC = () => {
                 >
                   {/* Severity Breakdown Chart */}
                   <SeverityPieChart
+                    legendBelow
                     data={severityChartData}
                     height={200}
                     title="Vulnerabilities by Severity"
@@ -412,6 +413,7 @@ const ReportPage: FC = () => {
 
                   {/* Fix Status Chart */}
                   <SeverityPieChart
+                    legendBelow
                     data={vulnCategoryData}
                     height={200}
                     title="Fix Status"

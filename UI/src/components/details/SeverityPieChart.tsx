@@ -36,6 +36,8 @@ export interface SeverityPieChartProps {
   height?: number;
   /** Whether to show in a card wrapper (default: true) */
   showCard?: boolean;
+  /** Put the legend under the pie at every width, for cards too narrow for long labels beside it */
+  legendBelow?: boolean;
   /** Optional click handler when a slice is clicked */
   onItemClick?: (item: PieChartDataPoint) => void;
 }
@@ -76,13 +78,14 @@ export function SeverityPieChart({
   emptyMessage = 'No data available',
   height = 300,
   showCard = true,
+  legendBelow = false,
   onItemClick,
 }: SeverityPieChartProps) {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
 
   // On a phone the legend goes under the pie: beside it, the longer labels are cut off.
-  const legendBelow = useMediaQuery(theme.breakpoints.down('sm'));
+  const isPhone = useMediaQuery(theme.breakpoints.down('sm'));
 
   const chartWidth = isMobile ? 280 : 350;
 
@@ -106,7 +109,7 @@ export function SeverityPieChart({
             width={chartWidth}
             height={height}
             slotProps={
-              legendBelow
+              legendBelow || isPhone
                 ? { legend: { direction: 'horizontal', position: { vertical: 'bottom', horizontal: 'center' } } }
                 : undefined
             }
