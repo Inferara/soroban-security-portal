@@ -41,7 +41,9 @@ const InternalLink = ({ path, text }: { path: string, text: string }) => {
 export const aboutLayoutSx = {
   p: 3,
   minHeight: '80vh',
-  boxSizing: 'border-box',
+  // Only from lg, where the width is 100%: below that the regular pages keep
+  // content-box, so the padding is added to the 80% width, not taken out of it.
+  boxSizing: { lg: 'border-box' },
   width: { xs: '80%', md: '80%', lg: '100%' },
   display: 'grid',
   gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: 'repeat(2, minmax(0, 80ch))' },

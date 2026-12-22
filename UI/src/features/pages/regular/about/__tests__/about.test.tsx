@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
-import { About, aboutLayoutSx } from '../about';
+import { About } from '../about';
 
 const LEFT_SECTIONS = ['Mission', 'Stellar Public Good', 'Recent Updates', 'Stay Connected'];
 const RIGHT_SECTIONS = [
@@ -16,6 +16,30 @@ const sectionHeadings = (container: HTMLElement) =>
     .getAllByRole('heading', { level: 3 })
     .map((heading) => heading.textContent);
 
+// The CSS that the page's own class gets, keyed by media query ('' for no query).
+// jsdom can't evaluate media queries, so the tests read the rules that MUI
+// generated for the rendered element instead.
+const renderedRules = (element: HTMLElement) => {
+  const className = Array.from(element.classList).find((name) => name.startsWith('css-'));
+  const rules: Record<string, Record<string, string>> = {};
+  const collect = (rule: CSSRule, media: string) => {
+    if (rule instanceof CSSMediaRule) {
+      Array.from(rule.cssRules).forEach((inner) => collect(inner, rule.media.mediaText));
+    } else if (rule instanceof CSSStyleRule && className && rule.selectorText === `.${className}`) {
+      const declarations = (rules[media] ??= {});
+      for (const property of Array.from(rule.style)) {
+        declarations[property] = rule.style.getPropertyValue(property);
+      }
+    }
+  };
+  for (const sheet of Array.from(document.styleSheets)) {
+    Array.from(sheet.cssRules).forEach((rule) => collect(rule, ''));
+  }
+  return rules;
+};
+
+const LG = '(min-width:1200px)';
+
 describe('About page', () => {
   it('says the portal has over 1,000 vulnerabilities', () => {
     render(<About />);
@@ -25,17 +49,29 @@ describe('About page', () => {
 
   it('is a grid: one column on small screens, two centred columns of at most 80ch from lg up', () => {
     render(<About />);
-    expect(screen.getByTestId('about-page')).toHaveStyle({ display: 'grid' });
-    expect(aboutLayoutSx.gridTemplateColumns).toEqual({
-      xs: 'minmax(0, 1fr)',
-      lg: 'repeat(2, minmax(0, 80ch))',
-    });
-    expect(aboutLayoutSx.justifyContent).toBe('center');
+    const rules = renderedRules(screen.getByTestId('about-page'));
+    expect(rules['']).toMatchObject({ display: 'grid', 'justify-content': 'center' });
+    expect(rules['(min-width:0px)']).toMatchObject({ 'grid-template-columns': 'minmax(0, 1fr)' });
+    expect(rules[LG]).toMatchObject({ 'grid-template-columns': 'repeat(2, minmax(0, 80ch))' });
   });
 
-  it('no longer caps the page at half the window on large screens', () => {
-    expect(aboutLayoutSx.width.lg).toBe('100%');
-    expect(Object.values(aboutLayoutSx.width)).not.toContain('50%');
+  it('uses the full width from lg up and keeps 80% below it, never half the window', () => {
+    render(<About />);
+    const rules = renderedRules(screen.getByTestId('about-page'));
+    expect(rules['(min-width:0px)'].width).toBe('80%');
+    expect(rules['(min-width:900px)'].width).toBe('80%');
+    expect(rules[LG].width).toBe('100%');
+    const widths = Object.values(rules).map((declarations) => declarations.width);
+    expect(widths).not.toContain('50%');
+  });
+
+  it('only uses border-box from lg up, so small screens keep their text width', () => {
+    render(<About />);
+    const rules = renderedRules(screen.getByTestId('about-page'));
+    expect(rules[LG]['box-sizing']).toBe('border-box');
+    for (const [media, declarations] of Object.entries(rules)) {
+      if (media !== LG) expect(declarations['box-sizing']).toBeUndefined();
+    }
   });
 
   it('keeps the title above both columns', () => {
