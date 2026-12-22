@@ -107,51 +107,51 @@ export const Home: FC = () => {
           }}
         >
           {/* Eyebrow */}
-          <Box
-            sx={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 1,
-              px: 2,
-              py: 0.75,
-              mb: { xs: 2, md: 3 },
-              borderRadius: 999,
-              border: '1px solid',
-              borderColor: themeMode === 'dark' ? 'rgba(212,162,60,0.35)' : 'rgba(184,134,11,0.35)',
-              backgroundColor: themeMode === 'dark' ? 'rgba(212,162,60,0.08)' : 'rgba(184,134,11,0.06)',
-              backdropFilter: 'blur(6px)',
-              color: tokens.accentGoldBright,
-              fontSize: '0.8rem',
-              fontWeight: 700,
-              letterSpacing: '0.18em',
-              textTransform: 'uppercase',
-            }}
-          >
-            <Box component="span" sx={{ width: 7, height: 7, borderRadius: '50%', background: tokens.accentGoldBright, boxShadow: tokens.glowGold }} />
-            Soroban smart-contract security
-          </Box>
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 1.5, mb: { xs: 2, md: 3 } }}>
+            <Box
+              sx={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 1,
+                px: 2,
+                py: 0.75,
+                borderRadius: 999,
+                border: '1px solid',
+                borderColor: themeMode === 'dark' ? 'rgba(212,162,60,0.35)' : 'rgba(184,134,11,0.35)',
+                backgroundColor: themeMode === 'dark' ? 'rgba(212,162,60,0.08)' : 'rgba(184,134,11,0.06)',
+                backdropFilter: 'blur(6px)',
+                color: tokens.accentGoldBright,
+                fontSize: '0.8rem',
+                fontWeight: 700,
+                letterSpacing: '0.18em',
+                textTransform: 'uppercase',
+              }}
+            >
+              <Box component="span" sx={{ width: 7, height: 7, borderRadius: '50%', background: tokens.accentGoldBright, boxShadow: tokens.glowGold }} />
+              Soroban smart-contract security
+            </Box>
 
-          <Box
-            sx={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 1,
-              px: 2,
-              py: 0.75,
-              mb: { xs: 2, md: 3 },
-              borderRadius: 999,
-              border: '1px solid',
-              borderColor: themeMode === 'dark' ? 'rgba(45,115,255,0.2)' : 'rgba(45,78,255,0.18)',
-              backgroundColor: themeMode === 'dark' ? 'rgba(45,115,255,0.08)' : 'rgba(45,78,255,0.04)',
-              color: themeMode === 'dark' ? '#8ec4ff' : '#1749d2',
-              fontWeight: 700,
-              letterSpacing: '0.08em',
-              textTransform: 'uppercase',
-              fontSize: '0.75rem',
-            }}
-          >
-            Stellar Public Good
+            <Box
+              sx={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 1,
+                px: 2,
+                py: 0.75,
+                borderRadius: 999,
+                border: '1px solid',
+                borderColor: themeMode === 'dark' ? 'rgba(45,115,255,0.2)' : 'rgba(45,78,255,0.18)',
+                backgroundColor: themeMode === 'dark' ? 'rgba(45,115,255,0.08)' : 'rgba(45,78,255,0.04)',
+                color: themeMode === 'dark' ? '#8ec4ff' : '#1749d2',
+                fontWeight: 700,
+                letterSpacing: '0.08em',
+                textTransform: 'uppercase',
+                fontSize: '0.75rem',
+              }}
+            >
+              Stellar Public Good
+            </Box>
           </Box>
 
           {/* Headline with animated shimmer */}
