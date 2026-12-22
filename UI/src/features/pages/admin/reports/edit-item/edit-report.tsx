@@ -27,6 +27,7 @@ import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns';
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 import { CompanyItem } from '../../../../../api/soroban-security-portal/models/company';
 import { isAdminOrModerator } from '../../../../authentication/authPermissions';
+import { clearEditDraft, loadEditDraft, saveEditDraft } from '../../edit-draft';
 
 export const EditReport: FC = () => {
   const [name, setName] = useState('');
@@ -35,8 +36,6 @@ export const EditReport: FC = () => {
   const [auditor, setAuditor] = useState<AuditorItem | null>(null);
   const [date, setDate] = useState<Date | null>(null);
   const [isFormLoaded, setIsFormLoaded] = useState(false);
-
-  const storageKey = `editReportFormData_${window.location.pathname.split('/').pop()}`;
 
   const currentPageState: CurrentPageState = {
     pageName: 'Edit Report',
@@ -48,10 +47,13 @@ export const EditReport: FC = () => {
   const { 
     editReport, 
     report, 
+    reportId,
     companiesList,
     protocolsList,
     auditorsList,
   } = useEditReport({ currentPageState });
+
+  const storageKey = `editReportFormData_${reportId}`;
 
   const auth = useAuth();
   const navigate = useNavigate();
@@ -74,11 +76,15 @@ export const EditReport: FC = () => {
   // Populate form when report data is loaded
   useEffect(() => {
     if (report && protocolsList.length > 0 && companiesList.length > 0 && auditorsList.length > 0) {
-      // Try to load from sessionStorage first
-      const savedData = sessionStorage.getItem(storageKey);
-      if (savedData) {
+      // Try to load an unfinished edit first
+      const parsedData = loadEditDraft<{
+        name?: string;
+        date?: string;
+        protocolId?: number;
+        auditorId?: number;
+      }>(storageKey, report.lastActionAt);
+      if (parsedData) {
         try {
-          const parsedData = JSON.parse(savedData);
           setName(parsedData.name || report.name);
           if (parsedData.date) {
             setDate(new Date(parsedData.date));
@@ -149,9 +155,14 @@ export const EditReport: FC = () => {
         protocolId: protocol?.id,
         auditorId: auditor?.id,
       };
-      sessionStorage.setItem(storageKey, JSON.stringify(formData));
+      saveEditDraft(storageKey, report.lastActionAt, formData);
     }
   }, [name, date, protocol, auditor, isFormLoaded, report, storageKey]);
+
+  const handleCancel = () => {
+    clearEditDraft(storageKey);
+    navigate('/admin/reports');
+  };
 
   const handleEditReport = async () => {
     if (!report) return;
@@ -179,7 +190,7 @@ export const EditReport: FC = () => {
 
     const success = await editReport(updatedReport);
     if (success) {
-      sessionStorage.removeItem(storageKey);
+      clearEditDraft(storageKey);
       navigate('/admin/reports');
     } else {
       showError('Failed to update report');
@@ -289,7 +300,7 @@ export const EditReport: FC = () => {
                 <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 2 }}>
                   <Button
                     variant="contained"
-                    onClick={() => navigate('/admin/reports')}
+                    onClick={handleCancel}
                   >
                     Cancel
                   </Button>
