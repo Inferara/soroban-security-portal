@@ -15,6 +15,20 @@ export const dispatchAuthFailure = (): void => {
   window.dispatchEvent(new CustomEvent(AUTH_FAILURE_EVENT));
 };
 
+/** An answer that isn't a success. Without a status, there was no answer. */
+export class ApiError extends Error {
+  constructor(message: string, public readonly status?: number) {
+    super(message);
+  }
+}
+
+// The server's own words: plain text, our { message }, or ASP.NET's problem details.
+const messageIn = (data: unknown): string | undefined => {
+  if (typeof data === 'string') return data || undefined;
+  const { message, detail, title } = (data ?? {}) as Record<string, unknown>;
+  return [message, detail, title].find((text): text is string => typeof text === 'string' && text !== '');
+};
+
 class RestApi {
   private baseUrl: string;
   private requestConfig: AxiosRequestConfig;
@@ -63,9 +77,7 @@ class RestApi {
       .request(config)
       .catch((reason: AxiosError) => {
         const status = reason.response?.status;
-        const errorText = (reason.response?.data as { message?: string })?.message 
-          ?? (reason.response?.data as string)
-          ?? `Error: ${reason.message}`;
+        const errorText = messageIn(reason.response?.data) ?? `Error: ${reason.message}`;
         
         if (ignoreError) {
           return {} as AxiosResponse<unknown, unknown>;
@@ -84,7 +96,7 @@ class RestApi {
           throw new Error(forbiddenError);
         } else {
           showError(errorText);
-          throw new Error(`API call failed: ${errorText} (Status: ${status || 'Network Error'})`);
+          throw new ApiError(`API call failed: ${errorText} (Status: ${status || 'Network Error'})`, status);
         }        
       })
     return response;
