@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { renderWithAuth, screen } from '../../../../../__tests__/test-utils';
+import { render, renderWithAuth, screen } from '../../../../../__tests__/test-utils';
 import { RolesInfo } from '../roles-info';
 
 describe('RolesInfo', () => {
@@ -8,5 +8,12 @@ describe('RolesInfo', () => {
     const link = screen.getByRole('link', { name: 'roles breakdown on the About page' });
     expect(link.getAttribute('href')).toBe('/about#roles');
     expect(screen.queryByRole('table')).toBeNull();
+  });
+
+  it('links visitors who are not signed in to the roles breakdown too', () => {
+    render(<RolesInfo isCompact={false} />, { useMemoryRouter: true });
+    expect(screen.getByRole('button', { name: 'Log In' })).toBeInTheDocument();
+    const link = screen.getByRole('link', { name: 'what each role can do' });
+    expect(link.getAttribute('href')).toBe('/about#roles');
   });
 });

@@ -181,8 +181,13 @@ export const RolesInfo: FC<RolesInfoProps> = ({ isCompact = false }) => {
               textAlign: { xs: "center", md: "left" },
             }}
           >
+            {/* Shown before sign-in too, so visitors can see what each role can do before claiming one. */}
             <Typography variant="body1" sx={{ mb: 2 }}>
-              Roles are automatically granted according to the Stellar community guidelines.
+              Roles are automatically granted according to the Stellar community guidelines. See{" "}
+              <Link component={RouterLink} to={`/about#${ROLES_SECTION_ID}`} underline="hover">
+                what each role can do
+              </Link>
+              .
             </Typography>
             <Typography variant="body1">
               Defined in the{" "}
