@@ -64,6 +64,7 @@ export const RolesInfo: FC<RolesInfoProps> = ({ isCompact = false }) => {
         boxShadow: "none",
         overflow: "hidden",
         width: "100%",
+        boxSizing: "border-box",
         maxWidth: 1200,
         mx: "auto",
       }}
@@ -72,6 +73,7 @@ export const RolesInfo: FC<RolesInfoProps> = ({ isCompact = false }) => {
       <Box
         sx={{
           width: "100%",
+          boxSizing: "border-box",
           px: { xs: 2, md: 5 },
           py: { xs: 3, md: 5 },
           display: "flex",

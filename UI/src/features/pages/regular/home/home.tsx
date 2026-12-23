@@ -8,6 +8,9 @@ import { VulnerabilityPieChart } from './vulnerability-pie-chart';
 import { VulnerabilityTable } from './vulnerability-table';
 import ReactGA from 'react-ga4';
 import { StatisticsChanges } from './statistics-changes';
+import { SeverityTotals } from './severity-totals';
+import { Latest } from './latest';
+import { useVulnerabilityStatistics } from './hooks';
 import { useState, useEffect } from 'react';
 import { RolesInfo } from './roles-info';
 import { RevealOnScroll } from '../../../../components/common/RevealOnScroll';
@@ -22,6 +25,7 @@ export const Home: FC = () => {
   const reduced = useReducedMotion();
   const [parallax, setParallax] = useState({ x: 0, y: 0 });
   const showTable = false;
+  const statistics = useVulnerabilityStatistics();
 
   const handleHeroMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
     if (reduced) return;
@@ -65,12 +69,12 @@ export const Home: FC = () => {
         sx={{
           position: 'relative',
           zIndex: 1,
-          minHeight: '100vh',
+          minHeight: { xs: 'auto', md: '72vh' },
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
           justifyContent: 'center',
-          pt: { xs: '40px', sm: 0 },
+          pt: { xs: '40px', md: '56px' },
           overflow: 'hidden',
         }}
       >
@@ -103,51 +107,51 @@ export const Home: FC = () => {
           }}
         >
           {/* Eyebrow */}
-          <Box
-            sx={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 1,
-              px: 2,
-              py: 0.75,
-              mb: { xs: 2, md: 3 },
-              borderRadius: 999,
-              border: '1px solid',
-              borderColor: themeMode === 'dark' ? 'rgba(212,162,60,0.35)' : 'rgba(184,134,11,0.35)',
-              backgroundColor: themeMode === 'dark' ? 'rgba(212,162,60,0.08)' : 'rgba(184,134,11,0.06)',
-              backdropFilter: 'blur(6px)',
-              color: tokens.accentGoldBright,
-              fontSize: '0.8rem',
-              fontWeight: 700,
-              letterSpacing: '0.18em',
-              textTransform: 'uppercase',
-            }}
-          >
-            <Box component="span" sx={{ width: 7, height: 7, borderRadius: '50%', background: tokens.accentGoldBright, boxShadow: tokens.glowGold }} />
-            Soroban smart-contract security
-          </Box>
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 1.5, mb: { xs: 2, md: 3 } }}>
+            <Box
+              sx={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 1,
+                px: 2,
+                py: 0.75,
+                borderRadius: 999,
+                border: '1px solid',
+                borderColor: themeMode === 'dark' ? 'rgba(212,162,60,0.35)' : 'rgba(184,134,11,0.35)',
+                backgroundColor: themeMode === 'dark' ? 'rgba(212,162,60,0.08)' : 'rgba(184,134,11,0.06)',
+                backdropFilter: 'blur(6px)',
+                color: tokens.accentGoldBright,
+                fontSize: '0.8rem',
+                fontWeight: 700,
+                letterSpacing: '0.18em',
+                textTransform: 'uppercase',
+              }}
+            >
+              <Box component="span" sx={{ width: 7, height: 7, borderRadius: '50%', background: tokens.accentGoldBright, boxShadow: tokens.glowGold }} />
+              Soroban smart-contract security
+            </Box>
 
-          <Box
-            sx={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 1,
-              px: 2,
-              py: 0.75,
-              mb: { xs: 2, md: 3 },
-              borderRadius: 999,
-              border: '1px solid',
-              borderColor: themeMode === 'dark' ? 'rgba(45,115,255,0.2)' : 'rgba(45,78,255,0.18)',
-              backgroundColor: themeMode === 'dark' ? 'rgba(45,115,255,0.08)' : 'rgba(45,78,255,0.04)',
-              color: themeMode === 'dark' ? '#8ec4ff' : '#1749d2',
-              fontWeight: 700,
-              letterSpacing: '0.08em',
-              textTransform: 'uppercase',
-              fontSize: '0.75rem',
-            }}
-          >
-            Stellar Public Good
+            <Box
+              sx={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 1,
+                px: 2,
+                py: 0.75,
+                borderRadius: 999,
+                border: '1px solid',
+                borderColor: themeMode === 'dark' ? 'rgba(45,115,255,0.2)' : 'rgba(45,78,255,0.18)',
+                backgroundColor: themeMode === 'dark' ? 'rgba(45,115,255,0.08)' : 'rgba(45,78,255,0.04)',
+                color: themeMode === 'dark' ? '#8ec4ff' : '#1749d2',
+                fontWeight: 700,
+                letterSpacing: '0.08em',
+                textTransform: 'uppercase',
+                fontSize: '0.75rem',
+              }}
+            >
+              Stellar Public Good
+            </Box>
           </Box>
 
           {/* Headline with animated shimmer */}
@@ -265,6 +269,10 @@ export const Home: FC = () => {
           </Box>
         </Box>
 
+        <Box sx={{ position: 'relative', zIndex: 3, width: '100%', boxSizing: 'border-box', display: 'flex', justifyContent: 'center', px: 2, pb: { xs: 4, md: 10 } }}>
+          <SeverityTotals {...statistics} />
+        </Box>
+
         {/* Scroll cue */}
         <Box
           sx={{
@@ -286,29 +294,29 @@ export const Home: FC = () => {
       </Box>
 
       <RevealOnScroll>
-        <Box sx={{ pt: 10 }}>
-          <StatisticsChanges />
+        <Box sx={{ pt: 4 }}>
+          <Latest />
         </Box>
       </RevealOnScroll>
-      <RevealOnScroll delay={120}>
+      <RevealOnScroll>
         <Box sx={{ pt: 10 }}>
-          <RolesInfo isCompact={isOnSmallScreen} />
+          <StatisticsChanges {...statistics} />
         </Box>
       </RevealOnScroll>
       {/* Vulnerability Statistics Pie Chart */}
      {!isOnSmallScreen && (
-      <RevealOnScroll delay={240}>
+      <RevealOnScroll delay={120}>
         <Box
           sx={{
             width: '100%',
             display: 'flex',
             justifyContent: 'center',
             alignItems: 'center',
-            pt: { xs: 10, md: 20 },
-            pb: 20
+            pt: 10
           }}
         >
           <VulnerabilityPieChart
+            statistics={statistics}
             height={350}
             width={350}
           />
@@ -319,6 +327,11 @@ export const Home: FC = () => {
           )}
         </Box>
       </RevealOnScroll>)}
+      <RevealOnScroll>
+        <Box sx={{ pt: 10, pb: { xs: 4, md: 10 } }}>
+          <RolesInfo isCompact={isOnSmallScreen} />
+        </Box>
+      </RevealOnScroll>
     </Box>
   );
 };
