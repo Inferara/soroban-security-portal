@@ -14,55 +14,32 @@ import {
 } from '@mui/material';
 import SearchIcon from '@mui/icons-material/Search';
 import SwapVertIcon from '@mui/icons-material/SwapVert';
-import { useNavigate } from 'react-router-dom';
+import { Link as RouterLink } from 'react-router-dom';
 import ReactGA from 'react-ga4';
-import { useProtocols } from './hooks/protocols.hook';
+import { filterAndSortProtocols, useProtocols, ProtocolSortBy, SortDirection } from './hooks/protocols.hook';
 import { CompanyItem } from '../../../../api/soroban-security-portal/models/company';
 import { EntityAvatar } from '../../../../components/EntityAvatar';
 import { useTheme } from '../../../../contexts/ThemeContext';
 
-type SortBy = 'name' | 'reports' | 'findings';
-
 export const Protocols: FC = () => {
-  const navigate = useNavigate();
   const { themeMode } = useTheme();
   const { items, loading, error, companies } = useProtocols();
 
   const [searchText, setSearchText] = useState('');
   const [company, setCompany] = useState<CompanyItem | null>(null);
-  const [sortBy, setSortBy] = useState<SortBy>('name');
-  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
+  const [sortBy, setSortBy] = useState<ProtocolSortBy>('name');
+  const [sortDir, setSortDir] = useState<SortDirection>('asc');
 
   useEffect(() => {
     ReactGA.send({ hitType: 'pageview', page: '/protocols', title: 'Protocols Page' });
   }, []);
 
-  const filtered = useMemo(() => {
-    const q = searchText.trim().toLowerCase();
-    let list = items.filter((it) => {
-      const matchesSearch =
-        !q ||
-        it.protocol.name.toLowerCase().includes(q) ||
-        it.companyName.toLowerCase().includes(q);
-      const matchesCompany = !company || it.protocol.companyId === company.id;
-      return matchesSearch && matchesCompany;
-    });
+  const filtered = useMemo(
+    () => filterAndSortProtocols(items, searchText, company?.id ?? null, sortBy, sortDir),
+    [items, searchText, company, sortBy, sortDir],
+  );
 
-    list = [...list].sort((a, b) => {
-      let cmp = 0;
-      if (sortBy === 'name') {
-        cmp = a.protocol.name.localeCompare(b.protocol.name);
-      } else if (sortBy === 'reports') {
-        cmp = a.reportsCount - b.reportsCount;
-      } else {
-        cmp = a.vulnerabilitiesCount - b.vulnerabilitiesCount;
-      }
-      return sortDir === 'asc' ? cmp : -cmp;
-    });
-    return list;
-  }, [items, searchText, company, sortBy, sortDir]);
-
-  const toggleSort = (next: SortBy) => {
+  const toggleSort = (next: ProtocolSortBy) => {
     if (sortBy === next) {
       setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
     } else {
@@ -109,7 +86,7 @@ export const Protocols: FC = () => {
           }
           clearOnEscape
         />
-        <Stack direction="row" spacing={1} alignItems="center">
+        <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
           <Typography variant="body2" color="text.secondary">Sort by</Typography>
           <Button
             size="small"
@@ -169,16 +146,20 @@ export const Protocols: FC = () => {
           }}
         >
           {filtered.map(({ protocol, companyName, reportsCount, vulnerabilitiesCount }) => (
-            <Card
+            <RouterLink
               key={protocol.id}
+              to={`/protocol/${protocol.id}`}
+              style={{ textDecoration: 'none', color: 'inherit', display: 'flex' }}
+            >
+            <Card
               onMouseMove={(e) => {
                 const r = e.currentTarget.getBoundingClientRect();
                 e.currentTarget.style.setProperty('--mx', `${e.clientX - r.left}px`);
                 e.currentTarget.style.setProperty('--my', `${e.clientY - r.top}px`);
               }}
-              onClick={() => navigate(`/protocol/${protocol.id}`)}
               sx={{
                 height: '100%',
+                width: '100%',
                 display: 'flex',
                 flexDirection: 'column',
                 borderRadius: '20px',
@@ -255,6 +236,7 @@ export const Protocols: FC = () => {
                 </Stack>
               </CardContent>
             </Card>
+            </RouterLink>
           ))}
         </Box>
       )}

@@ -240,7 +240,7 @@ export const MainWindow: FC = () => {
           </Box>
 
           {/* Desktop navigation */}
-          <Box sx={{ display: { xs: 'none', md: 'flex' }, ml: 4, gap: 1 }}>{navButtons}</Box>
+          <Box sx={{ display: { xs: 'none', lg: 'flex' }, ml: 4, gap: 1 }}>{navButtons}</Box>
 
           <Box sx={{ flexGrow: 1 }} />
 
@@ -248,7 +248,7 @@ export const MainWindow: FC = () => {
           <IconButton
             aria-label="open navigation"
             onClick={toggleMobile}
-            sx={{ display: { xs: 'inline-flex', md: 'none' }, ml: 1 }}
+            sx={{ display: { xs: 'inline-flex', lg: 'none' }, ml: 1 }}
             edge="end"
           >
             <MenuIcon />

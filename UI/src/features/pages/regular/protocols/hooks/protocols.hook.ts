@@ -17,6 +17,39 @@ export interface ProtocolListItem {
   vulnerabilitiesCount: number;
 }
 
+export type ProtocolSortBy = 'name' | 'reports' | 'findings';
+export type SortDirection = 'asc' | 'desc';
+
+export const filterAndSortProtocols = (
+  items: ProtocolListItem[],
+  searchText: string,
+  companyId: number | null,
+  sortBy: ProtocolSortBy,
+  sortDir: SortDirection,
+): ProtocolListItem[] => {
+  const q = searchText.trim().toLowerCase();
+  const filtered = items.filter((it) => {
+    const matchesSearch =
+      !q ||
+      it.protocol.name.toLowerCase().includes(q) ||
+      it.companyName.toLowerCase().includes(q);
+    const matchesCompany = companyId == null || it.protocol.companyId === companyId;
+    return matchesSearch && matchesCompany;
+  });
+
+  return [...filtered].sort((a, b) => {
+    let cmp: number;
+    if (sortBy === 'name') {
+      cmp = a.protocol.name.localeCompare(b.protocol.name);
+    } else if (sortBy === 'reports') {
+      cmp = a.reportsCount - b.reportsCount;
+    } else {
+      cmp = a.vulnerabilitiesCount - b.vulnerabilitiesCount;
+    }
+    return sortDir === 'asc' ? cmp : -cmp;
+  });
+};
+
 export const useProtocols = () => {
   const [protocols, setProtocols] = useState<ProtocolItem[]>([]);
   const [companies, setCompanies] = useState<CompanyItem[]>([]);
@@ -26,28 +59,55 @@ export const useProtocols = () => {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    let cancelled = false;
+
     const load = async () => {
+      setLoading(true);
+      setError(null);
+
       try {
-        setLoading(true);
-        setError(null);
-        const [protocolsData, companiesData, reportsData, vulnerabilitiesData] = await Promise.all([
+        const [protocolsData, companiesData] = await Promise.all([
           getProtocolListDataCall(),
-          getCompanyListDataCall(),
-          getReportsCall(),
-          getAllVulnerabilitiesCall({ includeDescription: false }),
+          getCompanyListDataCall().catch((err) => {
+            console.error('Error loading companies:', err);
+            return [] as CompanyItem[];
+          }),
         ]);
+        if (cancelled) return;
         setProtocols(protocolsData);
         setCompanies(companiesData);
-        setReports(reportsData);
-        setVulnerabilities(vulnerabilitiesData);
       } catch (err) {
         console.error('Error loading protocols:', err);
-        setError('Failed to load protocols');
+        if (!cancelled) setError('Failed to load protocols');
+        return;
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
+
+      // Counts are loaded separately so the protocol list appears first and a
+      // failure in either count call does not hide the list.
+      void getReportsCall()
+        .then((reportsData) => {
+          if (!cancelled) setReports(reportsData);
+        })
+        .catch((err) => {
+          console.error('Error loading report counts:', err);
+        });
+
+      void getAllVulnerabilitiesCall({ includeDescription: false })
+        .then((vulnerabilitiesData) => {
+          if (!cancelled) setVulnerabilities(vulnerabilitiesData);
+        })
+        .catch((err) => {
+          console.error('Error loading finding counts:', err);
+        });
     };
+
     void load();
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const items: ProtocolListItem[] = useMemo(() => {

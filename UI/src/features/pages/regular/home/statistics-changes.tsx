@@ -1,6 +1,6 @@
 import { Box, Typography } from "@mui/material";
 import { FC, MouseEvent, ReactNode } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link as RouterLink } from "react-router-dom";
 import ArrowUpwardRoundedIcon from "@mui/icons-material/ArrowUpwardRounded";
 import BugReportRoundedIcon from "@mui/icons-material/BugReportRounded";
 import DescriptionRoundedIcon from "@mui/icons-material/DescriptionRounded";
@@ -19,10 +19,10 @@ interface StatCardProps {
   delta: number;
   label: string;
   accent: string;
-  onClick?: () => void;
+  to?: string;
 }
 
-const StatCard: FC<StatCardProps> = ({ icon, total, delta, label, accent, onClick }) => {
+const StatCard: FC<StatCardProps> = ({ icon, total, delta, label, accent, to }) => {
   const { tokens } = useTheme();
   const reduced = useReducedMotion();
 
@@ -33,15 +33,11 @@ const StatCard: FC<StatCardProps> = ({ icon, total, delta, label, accent, onClic
     e.currentTarget.style.setProperty("--my", `${e.clientY - r.top}px`);
   };
 
-  return (
+  const card = (
     <Box
       onMouseMove={handleMove}
-      onClick={onClick}
-      role={onClick ? 'link' : undefined}
-      tabIndex={onClick ? 0 : undefined}
-      onKeyDown={onClick ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(); } } : undefined}
       sx={{
-        cursor: onClick ? 'pointer' : 'default',
+        cursor: to ? 'pointer' : 'default',
         position: "relative",
         overflow: "hidden",
         p: { xs: 3, md: 3.5 },
@@ -149,6 +145,16 @@ const StatCard: FC<StatCardProps> = ({ icon, total, delta, label, accent, onClic
       </Typography>
     </Box>
   );
+
+  if (to) {
+    return (
+      <RouterLink to={to} style={{ textDecoration: 'none', color: 'inherit', display: 'block' }}>
+        {card}
+      </RouterLink>
+    );
+  }
+
+  return card;
 };
 
 export const StatisticsChanges: FC<StatisticsChangeProps> = () => {
@@ -159,7 +165,6 @@ export const StatisticsChanges: FC<StatisticsChangeProps> = () => {
     auditorsStatisticsChange,
   } = useVulnerabilityStatistics();
   const { tokens } = useTheme();
-  const navigate = useNavigate();
 
   const items: StatCardProps[] = [
     {
@@ -182,7 +187,7 @@ export const StatisticsChanges: FC<StatisticsChangeProps> = () => {
       delta: protocolsStatisticsChange?.new ?? 0,
       label: "Protocols",
       accent: "#7C4DFF",
-      onClick: () => navigate('/protocols'),
+      to: '/protocols',
     },
     {
       icon: <VerifiedUserRoundedIcon />,
