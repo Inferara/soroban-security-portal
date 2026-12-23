@@ -13,6 +13,7 @@ use serde::Serialize;
 use soroban_ret::DecompileOptions;
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
+use std::sync::Arc;
 use tokio::sync::Semaphore;
 
 /// Above this size we don't inline a full hex dump in the JSON response (it would
@@ -22,12 +23,21 @@ const HEX_DUMP_LIMIT: usize = 512 * 1024;
 /// Max wall-clock for an external CLI engine before we give up on it.
 const CLI_TIMEOUT: Duration = Duration::from_secs(60);
 
+/// Max wall-clock for the builtin engine before the request is answered with an
+/// error. Its thread can't be stopped, so it keeps its slot in the limiter until
+/// it ends: a contract that never finishes can't make the box run more than
+/// the limiter's number of decompilations at once.
+const BUILTIN_TIMEOUT: Duration = Duration::from_secs(60);
+
+/// How long a request waits for a free slot before it is told to try again.
+const QUEUE_TIMEOUT: Duration = Duration::from_secs(30);
+
 /// Bounds how many disassembly jobs run concurrently. Decompilation + WAT +
 /// hex are CPU heavy; without a cap a burst of requests could saturate the
 /// machine. Sized to the host's parallelism (override with
 /// `DEVTOOLS_MAX_CONCURRENCY`).
-fn limiter() -> &'static Semaphore {
-    static DISASM_LIMITER: OnceLock<Semaphore> = OnceLock::new();
+fn limiter() -> Arc<Semaphore> {
+    static DISASM_LIMITER: OnceLock<Arc<Semaphore>> = OnceLock::new();
     DISASM_LIMITER.get_or_init(|| {
         let n = std::env::var("DEVTOOLS_MAX_CONCURRENCY")
             .ok()
@@ -40,8 +50,9 @@ fn limiter() -> &'static Semaphore {
                     .max(2)
             });
         log::info!("Disassembly concurrency limit: {}", n);
-        Semaphore::new(n)
+        Arc::new(Semaphore::new(n))
     })
+    .clone()
 }
 
 #[derive(Serialize)]
@@ -126,18 +137,40 @@ pub async fn disassemble(
     let engine_kind = engine.kind().to_string();
 
     // Bound concurrent CPU-heavy disassembly jobs.
-    let _permit = limiter()
-        .acquire()
-        .await
-        .map_err(|_| WebError::DecompileError("Disassembly limiter closed".to_string()))?;
+    let permit = match tokio::time::timeout(QUEUE_TIMEOUT, limiter().acquire_owned()).await {
+        Err(_) => {
+            return Err(WebError::Busy(
+                "The decompiler is busy. Please try again in a minute.".to_string(),
+            ))
+        }
+        Ok(permit) => permit
+            .map_err(|_| WebError::DecompileError("Disassembly limiter closed".to_string()))?,
+    };
 
     let mut response = match engine {
         Engine::Builtin => {
-            tokio::task::spawn_blocking(move || builtin_disassemble(wasm, spec_only))
-                .await
-                .map_err(|e| WebError::DecompileError(format!("Decompile task panicked: {}", e)))??
+            // The permit goes with the thread, and is given back when it ends.
+            let task = tokio::task::spawn_blocking(move || {
+                let _permit = permit;
+                builtin_disassemble(wasm, spec_only)
+            });
+            match tokio::time::timeout(BUILTIN_TIMEOUT, task).await {
+                Err(_) => {
+                    log::warn!("builtin soroban-ret took over {}s; answered with an error", BUILTIN_TIMEOUT.as_secs());
+                    return Err(WebError::DecompileError(format!(
+                        "soroban-ret timed out after {}s",
+                        BUILTIN_TIMEOUT.as_secs()
+                    )));
+                }
+                Ok(joined) => joined.map_err(|e| {
+                    WebError::DecompileError(format!("Decompile task panicked: {}", e))
+                })??,
+            }
         }
-        Engine::Cli { path, version } => cli_disassemble(wasm, &path, &version).await?,
+        Engine::Cli { path, version } => {
+            let _permit = permit;
+            cli_disassemble(wasm, &path, &version).await?
+        }
     };
 
     response.wasm_size = size;

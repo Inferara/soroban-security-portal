@@ -12,12 +12,17 @@
 //!
 //! Every disassembly accepts an optional `version` selecting the soroban-ret
 //! engine (see `engine.rs`).
+//!
+//! The POST endpoints are limited per client (`ratelimit.rs`): the decompiler is
+//! reachable from the portal's Dev Tools page and from the IDE, and runs on a
+//! small node.
 
 mod compile;
 mod disasm;
 mod engine;
 mod error;
 mod fixtures;
+mod ratelimit;
 mod rpc;
 
 use axum::extract::{DefaultBodyLimit, Multipart, State};
@@ -32,6 +37,7 @@ use engine::Registry;
 use error::WebError;
 use fixtures::FixtureListResponse;
 use serde::{Deserialize, Serialize};
+use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -91,6 +97,17 @@ struct Cli {
     /// (rescanned on every request; unset = disabled)
     #[arg(long, env = "DEVTOOLS_ENGINES_DIR")]
     engines_dir: Option<PathBuf>,
+
+    /// Requests a client may make per minute to the decompile and compile
+    /// endpoints (0 = no limit). A person decompiling by hand never gets near 20.
+    #[arg(long, env = "DEVTOOLS_RATE_PER_MINUTE", default_value = "20")]
+    rate_per_minute: u32,
+
+    /// Comma-separated addresses or CIDR ranges of the proxies in front of this
+    /// service (the portal's nginx). From them, the client is read from
+    /// X-Real-Ip; from anyone else, it is the connection's own address.
+    #[arg(long, env = "DEVTOOLS_TRUSTED_PROXIES", default_value = "")]
+    trusted_proxies: String,
 }
 
 struct AppState {
@@ -219,16 +236,20 @@ async fn main() {
         .allow_methods(Any)
         .allow_headers(Any);
 
-    let api = Router::new()
-        .route("/health", get(health))
-        .route("/ready", get(ready))
-        .route("/versions", get(versions))
-        .route("/fixtures", get(list_fixtures))
+    let limiter = Arc::new(ratelimit::RateLimiter::new(cli.rate_per_minute, &cli.trusted_proxies));
+    let heavy = Router::new()
         .route("/disassemble", post(handle_disassemble))
         .route("/disassemble/upload", post(handle_disassemble_upload))
         .route("/disassemble/fixture", post(handle_disassemble_fixture))
         .route("/address", post(handle_address))
         .route("/compile", post(handle_compile))
+        .route_layer(axum::middleware::from_fn_with_state(limiter, ratelimit::limit));
+    let api = Router::new()
+        .route("/health", get(health))
+        .route("/ready", get(ready))
+        .route("/versions", get(versions))
+        .route("/fixtures", get(list_fixtures))
+        .merge(heavy)
         .layer(DefaultBodyLimit::max(cli.max_upload))
         .with_state(state);
 
@@ -242,7 +263,10 @@ async fn main() {
     log::info!("soroban-ret Dev Tools backend: http://{}", addr);
     eprintln!("soroban-ret Dev Tools backend listening on http://{}", addr);
 
-    axum::serve(listener, app).await.expect("Server error");
+    // The connection's address, for the per-client limit.
+    axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>())
+        .await
+        .expect("Server error");
 }
 
 async fn health() -> &'static str {

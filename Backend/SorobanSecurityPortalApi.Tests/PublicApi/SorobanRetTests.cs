@@ -208,6 +208,17 @@ namespace SorobanSecurityPortalApi.Tests.PublicApi
             invalid.ChargesAllowance.Should().BeFalse();
         }
 
+        [Theory]
+        [InlineData("busy", HttpStatusCode.ServiceUnavailable)]
+        [InlineData("rate_limited", HttpStatusCode.TooManyRequests)]
+        public async Task A_Request_The_Decompiler_Turned_Away_Costs_No_Allowance(string kind, HttpStatusCode status)
+        {
+            _handler.Respond = (_, _) => Task.FromResult(Json(status, $"{{\"error\":\"Too many requests from 10.42.0.31\",\"kind\":\"{kind}\"}}"));
+            var refused = (await ((Func<Task>)(() => Build().DisassembleWasmAsync(new byte[] { 1 }, null, CancellationToken.None))).Should().ThrowAsync<PublicApiUnavailableException>()).Which;
+            refused.ChargesAllowance.Should().BeFalse();
+            refused.Message.Should().NotContain("10.42"); // the decompiler's own words are not passed on
+        }
+
         [Fact]
         public async Task Busy_And_Not_Configured_Do_Not_Charge_But_A_Timeout_Does()
         {

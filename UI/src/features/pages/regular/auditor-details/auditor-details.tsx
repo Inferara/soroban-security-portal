@@ -44,7 +44,7 @@ import {
   transformSeverityBreakdown,
   transformCategoryBreakdown,
 } from '../../../../components/details';
-import { formatDateLong, formatMonthYear } from '../../../../utils';
+import { formatDateLong, formatMonthYear, pluralize } from '../../../../utils';
 import { usePageViewTracking } from '../../../../hooks/usePageViewTracking';
 import { PageViewEntityType } from '../../../../api/soroban-security-portal/models/analytics';
 
@@ -288,7 +288,7 @@ export const AuditorDetails: FC = () => {
                   maxHeight={300}
                   renderSecondary={(protocol) => (
                     <Typography component="span" variant="body2" color="text.secondary">
-                      {reports.filter(r => r.protocolId === protocol.id).length} reports
+                      {pluralize(reports.filter(r => r.protocolId === protocol.id).length, 'report')}
                     </Typography>
                   )}
                 />

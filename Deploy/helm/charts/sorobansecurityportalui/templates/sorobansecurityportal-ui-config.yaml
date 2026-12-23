@@ -16,3 +16,5 @@ data:
   # and the SPA calls DEVTOOLS_API_URL (a same-origin path), avoiding cross-origin/CORS.
   DEVTOOLS_UPSTREAM: "{{ .Values.global.environment.name }}-soroban-ret-web-ip:8787"
   DEVTOOLS_API_URL: "{{ .Values.global.sorobansecurityportalui.devToolsApiUrl | default "/devtools/api/dev-tools" }}"
+  # The IDE in the Dev Tools page's IDE tab (and its Full screen button).
+  IDE_URL: "{{ .Values.global.sorobansecurityportalui.ideUrl | default "https://ide.stellarsecurityportal.com" }}"
