@@ -1,7 +1,9 @@
-import { FC } from 'react';
+import { FC, useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import Stack from '@mui/material/Stack';
+import { RolesBreakdown } from './roles-breakdown';
 
 const TextBlock = ({ children }: { children: React.ReactNode }) => {
   return (
@@ -54,6 +56,14 @@ export const aboutLayoutSx = {
 } as const;
 
 export const About: FC = () => {
+  const { hash } = useLocation();
+
+  // The router does not scroll to a #fragment on its own, e.g. /about#roles.
+  useEffect(() => {
+    const id = decodeURIComponent(hash.slice(1));
+    if (id) document.getElementById(id)?.scrollIntoView();
+  }, [hash]);
+
   return (
     <Box component="div" data-testid="about-page" sx={aboutLayoutSx}>
       <Box sx={{ gridColumn: '1 / -1' }}>
@@ -177,6 +187,8 @@ export const About: FC = () => {
             </Box>
           </Box>
         </TextBlock>
+
+        <RolesBreakdown />
 
         <H5 text="Get Involved"/>
         <TextBlock>

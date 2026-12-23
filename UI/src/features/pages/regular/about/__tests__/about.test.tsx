@@ -1,12 +1,16 @@
-import { describe, it, expect } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { describe, it, expect, vi } from 'vitest';
+import { renderWithRoute, screen, within } from '../../../../../__tests__/test-utils';
 import { About } from '../about';
+
+// The page reads the address to jump to a section such as #roles, so it needs a router.
+const render = (ui: React.ReactElement, route = '/about') => renderWithRoute(ui, route);
 
 const LEFT_SECTIONS = ['Mission', 'Stellar Public Good', 'Recent Updates', 'Stay Connected'];
 const RIGHT_SECTIONS = [
   'What you can find in the Portal',
   'Why the Portal exists',
   'For whom',
+  'Roles breakdown',
   'Get Involved',
   'Our Gratitude',
 ];
@@ -95,7 +99,7 @@ describe('About page', () => {
 
   it('keeps the "For whom" table with all four roles', () => {
     render(<About />);
-    const table = screen.getByRole('table');
+    const table = screen.getByRole('columnheader', { name: 'Why It Matters' }).closest('table')!;
     expect(screen.getAllByTestId('about-column')[1]).toContainElement(table);
     expect(within(table).getAllByRole('row')).toHaveLength(5);
   });
@@ -110,5 +114,23 @@ describe('About page', () => {
       expect(link).toHaveAttribute('target', '_blank');
       expect(link).toHaveAttribute('rel', 'noopener noreferrer');
     }
+  });
+
+  it('has a roles breakdown section at #roles', () => {
+    render(<About />);
+    const section = screen.getByRole('region', { name: 'Roles breakdown' });
+    expect(section.id).toBe('roles');
+    expect(screen.getAllByTestId('about-column')[1]).toContainElement(section);
+    const rows = within(section).getAllByRole('row').slice(1);
+    expect(rows.map(row => within(row).getByRole('rowheader').textContent))
+      .toEqual(['Guest', 'User (logged in)', 'Contributor', 'Moderator']);
+  });
+
+  it('scrolls to the section named in the address', () => {
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    render(<About />, '/about#roles');
+    expect(scrollIntoView).toHaveBeenCalledOnce();
+    expect(scrollIntoView.mock.contexts[0]).toBe(document.getElementById('roles'));
   });
 });
