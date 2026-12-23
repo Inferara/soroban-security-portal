@@ -240,6 +240,12 @@ namespace SorobanSecurityPortalApi.Services.PublicApi
                     return new PublicApiValidationException($"Could not decompile this module: {message}") { ChargesAllowance = true };
                 // The Stellar node did not give us the contract. Only a few known messages are passed on:
                 // the others (for example "RPC request failed: ... url ...") can carry the node's address.
+                // The decompiler turned the request away before doing any work: not the user's
+                // fault, so it costs no allowance.
+                case "busy":
+                    return new PublicApiUnavailableException("The decompiler is busy. Try again in a moment.") { ChargesAllowance = false };
+                case "rate_limited":
+                    return new PublicApiUnavailableException("The decompiler is taking too many requests right now. Try again in a minute.") { ChargesAllowance = false };
                 case "network_error":
                     return new PublicApiUnavailableException(message != null && SafeNetworkMessage().IsMatch(message)
                         ? $"Could not fetch the contract from the network: {message}"

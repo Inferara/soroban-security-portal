@@ -1,0 +1,14 @@
+<!doctype html>
+<!-- Counts a page view of the IDE's full screen page. The IDE loads this page in a hidden frame and
+     runs no analytics script itself: people keep wallet keys there, and this page, on an origin of
+     its own, can't read them. nginx.template.conf gives it its own Content-Security-Policy. -->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="robots" content="noindex" />
+    <title>IDE (full screen)</title>
+    <script src="env.js"></script>
+    <script src="ide-view.js"></script>
+  </head>
+  <body></body>
+</html>

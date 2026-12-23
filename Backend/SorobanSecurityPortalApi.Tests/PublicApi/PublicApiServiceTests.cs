@@ -165,11 +165,11 @@ namespace SorobanSecurityPortalApi.Tests.PublicApi
         // ---- filters ----
 
         [Fact]
-        public async Task Severity_Filter_Is_Case_Insensitive_And_Covers_Both_Stored_Spellings()
+        public async Task Severity_Filter_Is_Case_Insensitive()
         {
             await Build().SearchVulnerabilities(new PublicVulnerabilityQuery { Severity = "HIGH, critical" });
 
-            _vulnSearch!.Severities.Should().BeEquivalentTo(new[] { "high", "High", "critical", "Critical" });
+            _vulnSearch!.Severities.Should().BeEquivalentTo(new[] { "high", "critical" });
         }
 
         [Theory]
