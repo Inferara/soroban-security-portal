@@ -53,6 +53,8 @@ namespace SorobanSecurityPortalApi.Data.Processors
                     q = q.Where(x => x.Auditor != null && x.Auditor.Id == reportSearch.AuditorId);
                 else if (!string.IsNullOrWhiteSpace(reportSearch.AuditorName))
                     q = q.Where(x => x.Auditor != null && x.Auditor.Name == reportSearch.AuditorName);
+                if (reportSearch.WasmHash is not null)
+                    q = q.Where(x => x.WasmHashes.Contains(reportSearch.WasmHash));
 
                 // Build a single scoring expression
                 if (!string.IsNullOrWhiteSpace(reportSearch.SearchText) || reportSearch.Embedding is not null)
@@ -95,6 +97,7 @@ namespace SorobanSecurityPortalApi.Data.Processors
                     Name = v.Name,
                     Date = v.Date,
                     Status = v.Status,
+                    WasmHashes = v.WasmHashes,
                     CreatedBy = v.CreatedBy,
                     LastActionBy = v.LastActionBy,
                     LastActionAt = v.LastActionAt,
@@ -141,10 +144,14 @@ namespace SorobanSecurityPortalApi.Data.Processors
             if (reportModel == null)
                 throw new ArgumentNullException(nameof(reportModel));
             reportModel.Status = ReportModelStatus.New;
+            reportModel.WasmHashes = NormalizeHashes(reportModel.WasmHashes);
             db.Report.Add(reportModel);
             await db.SaveChangesAsync();
             return reportModel;
         }
+
+        private static List<string> NormalizeHashes(List<string> hashes) =>
+            hashes.Select(h => h.Trim().ToLowerInvariant()).Distinct().ToList();
 
         public async Task<ReportModel> Edit(ReportModel reportModel, int userId)
         {
@@ -157,6 +164,7 @@ namespace SorobanSecurityPortalApi.Data.Processors
             existing.Name = reportModel.Name;
             existing.ProtocolId = reportModel.ProtocolId;
             existing.AuditorId = reportModel.AuditorId;
+            if (reportModel.WasmHashes.Count > 0) existing.WasmHashes = NormalizeHashes(reportModel.WasmHashes);
             existing.LastActionBy = userId;
             existing.LastActionAt = DateTime.UtcNow;
             if(reportModel.BinFile is { Length: > 0 })
