@@ -12,6 +12,8 @@ pub enum WebError {
     NetworkError(String),
     CompileError(String),
     NotConfigured(String),
+    /// Every decompiler slot stayed taken for too long.
+    Busy(String),
 }
 
 #[derive(Serialize)]
@@ -32,6 +34,7 @@ impl IntoResponse for WebError {
             WebError::NotConfigured(msg) => {
                 (StatusCode::SERVICE_UNAVAILABLE, "not_configured", msg)
             }
+            WebError::Busy(msg) => (StatusCode::SERVICE_UNAVAILABLE, "busy", msg),
         };
         let body = ErrorBody {
             error: message,
