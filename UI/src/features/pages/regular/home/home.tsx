@@ -19,6 +19,39 @@ import { useReducedMotion } from '../../../../hooks/useReducedMotion';
 import ArrowForwardRoundedIcon from '@mui/icons-material/ArrowForwardRounded';
 import KeyboardArrowDownRoundedIcon from '@mui/icons-material/KeyboardArrowDownRounded';
 
+interface HeroLabelProps {
+  text: string;
+  color: string;
+  borderColor: string;
+  backgroundColor: string;
+}
+
+/** A small label above the headline. They differ only in color. */
+const HeroLabel: FC<HeroLabelProps> = ({ text, color, borderColor, backgroundColor }) => (
+  <Box
+    sx={{
+      display: 'inline-flex',
+      alignItems: 'center',
+      gap: 1,
+      px: 2,
+      py: 0.75,
+      borderRadius: 999,
+      border: '1px solid',
+      borderColor,
+      backgroundColor,
+      backdropFilter: 'blur(6px)',
+      color,
+      fontSize: '0.8rem',
+      fontWeight: 700,
+      letterSpacing: { xs: '0.08em', md: '0.18em' },
+      textTransform: 'uppercase',
+    }}
+  >
+    <Box component="span" sx={{ width: 7, height: 7, flexShrink: 0, borderRadius: '50%', backgroundColor: 'currentColor', boxShadow: '0 0 12px currentColor' }} />
+    {text}
+  </Box>
+);
+
 export const Home: FC = () => {
   const navigate = useNavigate();
   const { tokens, themeMode } = useTheme();
@@ -108,50 +141,18 @@ export const Home: FC = () => {
         >
           {/* Eyebrow */}
           <Box sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 1.5, mb: { xs: 2, md: 3 } }}>
-            <Box
-              sx={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 1,
-                px: 2,
-                py: 0.75,
-                borderRadius: 999,
-                border: '1px solid',
-                borderColor: themeMode === 'dark' ? 'rgba(212,162,60,0.35)' : 'rgba(184,134,11,0.35)',
-                backgroundColor: themeMode === 'dark' ? 'rgba(212,162,60,0.08)' : 'rgba(184,134,11,0.06)',
-                backdropFilter: 'blur(6px)',
-                color: tokens.accentGoldBright,
-                fontSize: '0.8rem',
-                fontWeight: 700,
-                letterSpacing: '0.18em',
-                textTransform: 'uppercase',
-              }}
-            >
-              <Box component="span" sx={{ width: 7, height: 7, borderRadius: '50%', background: tokens.accentGoldBright, boxShadow: tokens.glowGold }} />
-              Soroban smart-contract security
-            </Box>
-
-            <Box
-              sx={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 1,
-                px: 2,
-                py: 0.75,
-                borderRadius: 999,
-                border: '1px solid',
-                borderColor: themeMode === 'dark' ? 'rgba(45,115,255,0.2)' : 'rgba(45,78,255,0.18)',
-                backgroundColor: themeMode === 'dark' ? 'rgba(45,115,255,0.08)' : 'rgba(45,78,255,0.04)',
-                color: themeMode === 'dark' ? '#8ec4ff' : '#1749d2',
-                fontWeight: 700,
-                letterSpacing: '0.08em',
-                textTransform: 'uppercase',
-                fontSize: '0.75rem',
-              }}
-            >
-              Stellar Public Good
-            </Box>
+            <HeroLabel
+              text="Soroban smart-contract security"
+              color={tokens.accentGoldBright}
+              borderColor={themeMode === 'dark' ? 'rgba(212,162,60,0.35)' : 'rgba(184,134,11,0.35)'}
+              backgroundColor={themeMode === 'dark' ? 'rgba(212,162,60,0.08)' : 'rgba(184,134,11,0.06)'}
+            />
+            <HeroLabel
+              text="Stellar Public Good"
+              color={themeMode === 'dark' ? '#8ec4ff' : '#1749d2'}
+              borderColor={themeMode === 'dark' ? 'rgba(45,115,255,0.35)' : 'rgba(45,78,255,0.35)'}
+              backgroundColor={themeMode === 'dark' ? 'rgba(45,115,255,0.08)' : 'rgba(45,78,255,0.06)'}
+            />
           </Box>
 
           {/* Headline with animated shimmer */}
