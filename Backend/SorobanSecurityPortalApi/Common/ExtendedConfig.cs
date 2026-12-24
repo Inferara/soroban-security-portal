@@ -21,6 +21,7 @@ public interface IExtendedConfig
     string DiscordClientId { get; }
     string DiscordClientSecret { get; }
     bool AllowBasicAuth { get; }
+    bool IdeSignInEnabled { get; }
     string GeminiEmbeddingModel { get; }
     string GeminiApiKey { get; }
     string GeminiGenerativeModel { get; }
@@ -162,6 +163,12 @@ public class ExtendedConfig : IExtendedConfig
     [Description("Allow Basic Auth for Chat / Search")]
     [Tooltip("Specifies if Basic Authentication is allowed for Chat and Search. When enabled, the user can log in using a username and password. Only a few endpoints are available with Basic auth.")]
     public bool AllowBasicAuth => GetValue<bool>("AllowBasicAuth", true);
+
+    [Category(CategoryAttribute.ConfigCategoryEnum.Authentication)]
+    [DataType(DataTypeAttribute.ConfigDataTypeEnum.Boolean)]
+    [Description("Sign people in to the IDE from the portal")]
+    [Tooltip("When on, somebody who is signed in to the portal is signed in to the IDE as the same person. When off, the IDE shows its own sign-in buttons. Turning it off takes effect within a minute for new sign-ins; people already signed in this way are signed out of the IDE within an hour.")]
+    public bool IdeSignInEnabled => GetValue<bool>("IdeSignInEnabled", false);
 
     [Category(CategoryAttribute.ConfigCategoryEnum.Search)]
     [DataType(DataTypeAttribute.ConfigDataTypeEnum.String)]

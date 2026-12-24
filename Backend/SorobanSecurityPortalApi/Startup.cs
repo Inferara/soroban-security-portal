@@ -81,6 +81,8 @@ public class Startup
         // Public API rate limiter: one instance for the whole process (it holds the counters),
         // registered before the convention scan so the scan skips it.
         services.AddSingleton<IApiRateLimiter, ApiRateLimiter>();
+        // The same for the IDE's one-time sign-in codes.
+        services.AddSingleton<IIdeSignInCodes, IdeSignInCodes>();
         services.AddSingleton<QueryEmbeddingCache>();
         services.AddSingleton<ApiKeyLookupCache>();
         // One client for the whole process: it holds the cap on concurrent decompile requests.
