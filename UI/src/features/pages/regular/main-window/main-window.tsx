@@ -1,6 +1,6 @@
 import Box from '@mui/material/Box';
 import { FC, MouseEvent, useState, useEffect } from 'react';
-import { Route, Routes, useNavigate, useLocation } from 'react-router-dom';
+import { Link as RouterLink, Route, Routes, useNavigate, useLocation } from 'react-router-dom';
 import './main-window.css';
 import AppBar from '@mui/material/AppBar';
 import Toolbar from '@mui/material/Toolbar';
@@ -51,11 +51,13 @@ import MailOutlinedIcon from '@mui/icons-material/MailOutlined';
 import GitHubIcon from '@mui/icons-material/GitHub';
 import TelegramIcon from '@mui/icons-material/Telegram';
 import TwitterIcon from '@mui/icons-material/X';
-import ChatIcon from '@mui/icons-material/Chat';
-import { useMainWindow } from './hooks';
+import AcUnitIcon from '@mui/icons-material/AcUnit';
+import { useMainWindow, useSnow } from './hooks';
 import { useBookmarks } from '../../../../contexts/BookmarkContext';
 import ErrorDialog from '../../admin/admin-main-window/error-dialog';
 import { BookmarkMenu } from './components/BookmarkMenu';
+import { DiscordIcon } from './components/DiscordIcon';
+import { Snow } from './components/Snow';
 import { NotificationBell } from '../../../notifications/NotificationBell';
 import { MentionsInbox } from '../../../notifications/MentionsInbox';
 import { StyledAvatar } from '../../../../components/common/StyledAvatar';
@@ -67,6 +69,7 @@ export const MainWindow: FC = () => {
   const location = useLocation();
   const auth = useAuth();
   const { themeMode, toggleTheme, tokens } = useTheme();
+  const { snowing, toggleSnow } = useSnow();
 
   // user menu
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
@@ -113,7 +116,6 @@ export const MainWindow: FC = () => {
     isActiveRoute('/') || location.pathname === '/' || location.pathname.endsWith('/home');
 
   const baseNavigationItems = [
-    { label: 'Home', path: '/' },
     { label: 'Reports', path: '/reports' },
     { label: 'Vulnerabilities', path: '/vulnerabilities' },
     { label: 'Dev Tools', path: '/dev-tools' },
@@ -199,23 +201,42 @@ export const MainWindow: FC = () => {
       >
         <Toolbar sx={{ bgcolor: 'background.paper', py: { xs: 0.5, md: 1.25 } }}>
           {/* Logo */}
-          <Box sx={{ display: 'flex', alignItems: 'center' }}>
+          <Box
+            component={RouterLink}
+            to={`${environment.basePath}/`}
+            aria-label="Stellar Security Portal"
+            onClick={() => setMobileOpen(false)}
+            sx={{
+              display: 'flex',
+              alignItems: 'center',
+              borderRadius: 1,
+              color: 'text.primary',
+              textDecoration: 'none',
+              '&:hover .brand-name, &:focus-visible .brand-name': {
+                textDecorationLine: 'underline',
+                // The gold word is painted transparent, so the line needs a color of its own.
+                textDecorationColor: tokens.accentGoldBright,
+                textDecorationThickness: '2px',
+                textUnderlineOffset: '5px',
+              },
+              '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: 2 },
+            }}
+          >
             <Box
               component="img"
               src="/static/images/logo.png"
-              alt="Logo"
+              alt=""
               sx={{ height: { xs: 44, sm: 56, md: 70 }, mr: { xs: 1, md: 2 } }}
             />
             <Typography
               variant="h6"
               component="span"
+              className="brand-name"
               sx={{
-                display: { xs: 'none', sm: 'flex' },
-                alignItems: 'baseline',
-                gap: '0.35ch',
+                display: { xs: 'none', sm: 'block' },
                 fontSize: '1.3rem',
                 letterSpacing: '-0.01em',
-                lineHeight: 1,
+                lineHeight: 1.4,
                 whiteSpace: 'nowrap',
               }}
             >
@@ -230,7 +251,7 @@ export const MainWindow: FC = () => {
                 }}
               >
                 Stellar
-              </Box>
+              </Box>{' '}
               <Box component="span" sx={{ fontWeight: 600, color: 'text.primary' }}>
                 Security Portal
               </Box>
@@ -251,6 +272,18 @@ export const MainWindow: FC = () => {
           >
             <MenuIcon />
           </IconButton>
+
+          {/* Snow Toggle. On a phone it is in the menu, as the bar has no room for it. */}
+          <Tooltip title={snowing ? 'Stop the snow' : 'Let it snow'} arrow>
+            <IconButton
+              aria-label="let it snow"
+              aria-pressed={snowing}
+              onClick={toggleSnow}
+              sx={{ display: { xs: 'none', md: 'inline-flex' }, color: snowing ? tokens.accentGoldBright : 'inherit' }}
+            >
+              <AcUnitIcon />
+            </IconButton>
+          </Tooltip>
 
           {/* Theme Toggle */}
           <Tooltip title={themeMode === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'} arrow>
@@ -388,6 +421,16 @@ export const MainWindow: FC = () => {
           </List>
           <Divider sx={{ mt: 'auto' }} />
           <Box sx={{ p: 2 }}>
+            <Button
+              fullWidth
+              color="inherit"
+              startIcon={<AcUnitIcon />}
+              aria-pressed={snowing}
+              onClick={toggleSnow}
+              sx={{ mb: 1, textTransform: 'none', color: snowing ? tokens.accentGoldBright : 'inherit' }}
+            >
+              Let it snow
+            </Button>
             {auth.user ? (
               <Button
                 fullWidth
@@ -557,7 +600,7 @@ export const MainWindow: FC = () => {
                     target="_blank"
                     rel="noopener noreferrer"
                   >
-                    <ChatIcon />
+                    <DiscordIcon />
                   </IconButton>
                 </Tooltip>
                 <Tooltip title="Check out our GitHub" arrow>
@@ -603,6 +646,7 @@ export const MainWindow: FC = () => {
         </Box>
       )}
       <ErrorDialog />
+      {snowing && <Snow />}
     </Box>
   );
 };
