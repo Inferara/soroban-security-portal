@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, waitFor } from '../../../__tests__/test-utils';
+import { Route, Routes } from 'react-router-dom';
+import { render, screen, waitFor, userEvent, createMockAuth } from '../../../__tests__/test-utils';
 import { CommentList } from '../CommentList';
 import { CommentEntityType } from '../../../api/soroban-security-portal/models/comment';
 
@@ -27,5 +28,21 @@ describe('CommentList', () => {
   it('shows the login CTA when unauthenticated', async () => {
     render(<CommentList entityType={CommentEntityType.Report} entityId={9} />);
     await waitFor(() => expect(screen.getByRole('button', { name: /log in to comment/i })).toBeInTheDocument());
+  });
+
+  it('navigates to the login page when the login CTA is clicked', async () => {
+    const auth = createMockAuth();
+    render(
+      <Routes>
+        <Route path="/report/:id" element={<CommentList entityType={CommentEntityType.Report} entityId={9} />} />
+        <Route path="/login" element={<div>Login page</div>} />
+      </Routes>,
+      { auth, useMemoryRouter: true, initialEntries: ['/report/9'] },
+    );
+
+    await userEvent.click(await screen.findByRole('button', { name: /log in to comment/i }));
+
+    expect(screen.getByText('Login page')).toBeInTheDocument();
+    expect(auth.signinRedirect).not.toHaveBeenCalled();
   });
 });

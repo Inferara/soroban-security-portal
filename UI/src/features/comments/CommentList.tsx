@@ -1,4 +1,5 @@
 import { FC } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Box, Button, CircularProgress, Typography } from '@mui/material';
 import { CommentEntityType } from '../../api/soroban-security-portal/models/comment';
 import { useAppAuth } from '../authentication/useAppAuth';
@@ -12,7 +13,8 @@ interface CommentListProps {
 }
 
 export const CommentList: FC<CommentListProps> = ({ entityType, entityId }) => {
-  const { isAuthenticated, isAdmin, isAdminOrModerator, login } = useAppAuth();
+  const navigate = useNavigate();
+  const { isAuthenticated, isAdmin, isAdminOrModerator } = useAppAuth();
   const { comments, loading, error, hasMore, loadMore, post, vote, edit, remove } = useComments(entityType, entityId);
   const canVote = isAuthenticated;
 
@@ -22,7 +24,7 @@ export const CommentList: FC<CommentListProps> = ({ entityType, entityId }) => {
         <CommentEditor onSubmit={(content) => post(content, null)} submitLabel="Comment" />
       ) : (
         <Box sx={{ mb: 2 }}>
-          <Button variant="outlined" onClick={login}>Log in to comment</Button>
+          <Button variant="outlined" onClick={() => navigate('/login')}>Log in to comment</Button>
         </Box>
       )}
 
