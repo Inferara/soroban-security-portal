@@ -1,5 +1,6 @@
 import { Box, Typography } from "@mui/material";
 import { FC, MouseEvent, ReactNode } from "react";
+import { Link as RouterLink } from "react-router-dom";
 import ArrowUpwardRoundedIcon from "@mui/icons-material/ArrowUpwardRounded";
 import BugReportRoundedIcon from "@mui/icons-material/BugReportRounded";
 import DescriptionRoundedIcon from "@mui/icons-material/DescriptionRounded";
@@ -24,9 +25,10 @@ interface StatCardProps {
   delta: number;
   label: string;
   accent: string;
+  to?: string;
 }
 
-const StatCard: FC<StatCardProps> = ({ icon, total, delta, label, accent }) => {
+const StatCard: FC<StatCardProps> = ({ icon, total, delta, label, accent, to }) => {
   const { tokens } = useTheme();
   const reduced = useReducedMotion();
 
@@ -37,10 +39,11 @@ const StatCard: FC<StatCardProps> = ({ icon, total, delta, label, accent }) => {
     e.currentTarget.style.setProperty("--my", `${e.clientY - r.top}px`);
   };
 
-  return (
+  const card = (
     <Box
       onMouseMove={handleMove}
       sx={{
+        cursor: to ? 'pointer' : 'default',
         position: "relative",
         overflow: "hidden",
         p: { xs: 2, sm: 3, md: 3.5 },
@@ -148,6 +151,16 @@ const StatCard: FC<StatCardProps> = ({ icon, total, delta, label, accent }) => {
       </Typography>
     </Box>
   );
+
+  if (to) {
+    return (
+      <RouterLink to={to} style={{ textDecoration: 'none', color: 'inherit', display: 'block' }}>
+        {card}
+      </RouterLink>
+    );
+  }
+
+  return card;
 };
 
 export const StatisticsChanges: FC<StatisticsChangeProps> = ({
@@ -179,6 +192,7 @@ export const StatisticsChanges: FC<StatisticsChangeProps> = ({
       delta: protocolsStatisticsChange?.new ?? 0,
       label: "Protocols",
       accent: "#7C4DFF",
+      to: '/protocols',
     },
     {
       icon: <VerifiedUserRoundedIcon />,
