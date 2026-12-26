@@ -33,7 +33,7 @@ const list = (name: string) => screen.findByRole('region', { name });
 beforeEach(() => {
   PieChart.mockClear();
   vi.mocked(api.getVulnerabilitiesStatistics).mockReset().mockResolvedValue({
-    total: 15, bySeverity: { critical: 1, high: 2, medium: 3, low: 4, note: 5 }, byTag: {}, byCategory: { Valid: 15 },
+    total: 15, bySeverity: { critical: 1, high: 2, medium: 3, low: 4, note: 5 }, byTag: { reentrancy: 4 }, byCategory: { Valid: 15 },
   });
   vi.mocked(api.getVulnerabilitiesCall).mockReset().mockResolvedValue(FINDINGS);
   vi.mocked(api.getReportsCall).mockReset().mockResolvedValue(REPORTS);
@@ -53,12 +53,13 @@ describe('Home', () => {
     expect(api.getVulnerabilitiesStatistics).toHaveBeenCalledOnce();
   });
 
-  it('draws the severities in the chart', async () => {
+  it('opens the chart by category, with the tags as the other view', async () => {
     renderWithRoute(<Home />, '/');
     await waitFor(() => expect(PieChart).toHaveBeenCalled());
-    const { data } = PieChart.mock.lastCall![0].series[0];
-    expect(data.map(({ id, value }: any) => [id, value])).toEqual(
-      [['note', 5], ['low', 4], ['medium', 3], ['high', 2], ['critical', 1]]);
+    expect(PieChart.mock.calls[0][0].series[0].data.map(({ id, value }: any) => [id, value])).toEqual([['Valid', 15]]);
+    expect(screen.getByRole('button', { name: 'By Category' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'By Tag' })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.queryByRole('button', { name: 'By Severity' })).not.toBeInTheDocument();
   });
 
   it('keeps the chart and its buttons together when the window is narrow for a while', async () => {
@@ -66,17 +67,17 @@ describe('Home', () => {
       vi.stubGlobal('innerWidth', width);
       window.dispatchEvent(new Event('resize'));
     });
-    const pressed = () => screen.getByRole('button', { name: 'By Category' }).getAttribute('aria-pressed');
+    const pressed = () => screen.getByRole('button', { name: 'By Tag' }).getAttribute('aria-pressed');
     const drawn = () => PieChart.mock.lastCall![0].series[0].data.map((d: any) => d.id);
 
     renderWithRoute(<Home />, '/');
-    await userEvent.click(await screen.findByRole('button', { name: 'By Category' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'By Tag' }));
     resize(400);
-    expect(screen.queryByRole('button', { name: 'By Category' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'By Tag' })).not.toBeInTheDocument();
     resize(1024);
     vi.unstubAllGlobals();
     expect(pressed()).toBe('true');
-    expect(drawn()).toEqual(['Valid']);
+    expect(drawn()).toEqual(['reentrancy']);
   });
 
   it('leaves out the totals when they do not load', async () => {

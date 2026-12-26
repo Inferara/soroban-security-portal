@@ -2,7 +2,6 @@ import { useState, useEffect } from 'react';
 import { useAuth } from 'react-oidc-context';
 import { getVulnerabilitiesStatistics, getVulnerabilitiesStatisticsChanges, getReportStatisticsChanges, getProtocolStatisticsChanges, getAuditorStatisticsChanges } from '../../../../../api/soroban-security-portal/soroban-security-portal-api';
 import { VulnerabilityStatistics, StatisticsChanges, getCategoryColorByLabel, getCategoryIdByLabel, getCategoryLabel } from '../../../../../api/soroban-security-portal/models/vulnerability';
-import { SeverityColors } from '../../../../../contexts/ThemeContext';
 import { getTagChartData } from './tag-chart-data';
 
 export interface VulnerabilityStatisticsBySeverity {
@@ -21,7 +20,7 @@ export interface PieChartData {
   color: string;
 }
 
-export type FilterType = 'severity' | 'tag' | 'protocol' | 'category';
+export type FilterType = 'tag' | 'category';
 
 export type VulnerabilityStatisticsState = ReturnType<typeof useVulnerabilityStatistics>;
 
@@ -39,7 +38,7 @@ export const useVulnerabilityStatistics = () => {
   });
   const [pieChartData, setPieChartData] = useState<PieChartData[]>([]);
   // What pieChartData shows now.
-  const [pieChartFilter, setPieChartFilter] = useState<FilterType>('severity');
+  const [pieChartFilter, setPieChartFilter] = useState<FilterType>('category');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [vulnerabilitiesStatisticsChange, setVulnerabilitiesStatisticsChange] = useState<StatisticsChanges>();
@@ -69,43 +68,6 @@ export const useVulnerabilityStatistics = () => {
     return stats;
   };
 
-  const generateSeverityPieChartData = (stats: VulnerabilityStatisticsBySeverity): PieChartData[] => {
-    const total = stats.total || 1; // Avoid division by zero
-
-    return [
-      {
-        id: 'critical',
-        value: stats.critical,
-        label: `${Math.round((stats.critical / total) * 100)}% Critical Issues`,
-        color: SeverityColors['critical']
-      },
-      {
-        id: 'high',
-        value: stats.high,
-        label: `${Math.round((stats.high / total) * 100)}%  High Issues`,
-        color: SeverityColors['high']
-      },
-      {
-        id: 'medium',
-        value: stats.medium,
-        label: `${Math.round((stats.medium / total) * 100)}% Medium Issues`,
-        color: SeverityColors['medium']
-      },
-      {
-        id: 'low',
-        value: stats.low,
-        label: `${Math.round((stats.low / total) * 100)}% Low Issues`,
-        color: SeverityColors['low']
-      },
-      {
-        id: 'note',
-        value: stats.note,
-        label: `${Math.round((stats.note / total) * 100)}% Note Issues`,
-        color: SeverityColors['note']
-      }
-    ].filter(item => item.value > 0); // Only show segments with data
-  };
-
   const generateTagPieChartData = (vulns: VulnerabilityStatistics): PieChartData[] => {
     return getTagChartData(vulns);
   };
@@ -130,23 +92,13 @@ export const useVulnerabilityStatistics = () => {
     });
   }
 
-  const generatePieChartData = (filterType: FilterType, vulns?: VulnerabilityStatistics, stats?: VulnerabilityStatisticsBySeverity): PieChartData[] => {
-    switch (filterType) {
-      case 'severity':
-        return generateSeverityPieChartData(stats || mapStatistics(vulns));
-      case 'tag':
-        return vulns ? generateTagPieChartData(vulns) : [];
-      case 'category':
-        return vulns ? generateCategoryPieChartData(vulns) : [];
-      default:
-        return generateSeverityPieChartData(stats || mapStatistics(vulns));
-    }
+  const generatePieChartData = (filterType: FilterType, vulns?: VulnerabilityStatistics): PieChartData[] => {
+    if (!vulns) return [];
+    return filterType === 'tag' ? generateTagPieChartData(vulns) : generateCategoryPieChartData(vulns);
   };
 
   const updatePieChartData = (filterType: FilterType) => {
-    const stats = mapStatistics(vulnerabilities);
-    const pieData = generatePieChartData(filterType, vulnerabilities, stats);
-    setPieChartData(pieData);
+    setPieChartData(generatePieChartData(filterType, vulnerabilities));
     setPieChartFilter(filterType);
   };
 
@@ -170,9 +122,8 @@ export const useVulnerabilityStatistics = () => {
       const auditorsStatisticsChange = await getAuditorStatisticsChanges();
       setAuditorsStatisticsChange(auditorsStatisticsChange);
 
-      const pieData = generatePieChartData('severity', vulns, stats);
-      setPieChartData(pieData);
-      setPieChartFilter('severity');
+      setPieChartData(generatePieChartData('category', vulns));
+      setPieChartFilter('category');
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Failed to load vulnerabilities';
       // For unauthenticated users, silently fall back to empty data instead of surfacing auth errors

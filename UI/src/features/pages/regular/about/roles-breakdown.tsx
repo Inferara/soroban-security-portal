@@ -19,13 +19,13 @@ const PERMISSION_COLUMNS: { key: Permission; label: string }[] = [
 const ROLES: { name: string; permissions: Permission[]; description: string }[] = [
   {
     name: 'Guest',
-    permissions: ['read'],
-    description: 'Readonly access is available for everyone',
+    permissions: ['read', 'download'],
+    description: 'Everyone can read the portal and download approved reports, without logging in',
   },
   {
     name: 'User (logged in)',
     permissions: ['read', 'download'],
-    description: 'Authorized users can download reports in the PDF format',
+    description: 'Logged-in users can also comment, rate, and keep bookmarks and private notes',
   },
   {
     name: 'Contributor',
